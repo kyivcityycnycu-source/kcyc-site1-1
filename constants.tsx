@@ -55,7 +55,8 @@ export const NAV_LINKS_EN = [
 export const NAV_LINKS = NAV_LINKS_UK;
 
 /** Google Form for individual participants (УЧАСНИКУ / «Приєднатися»). */
-export const PARTICIPANT_JOIN_FORM_URL = 'https://forms.gle/UKqw2hm1vRissead6';
+export const PARTICIPANT_JOIN_FORM_URL =
+  'https://docs.google.com/forms/d/e/1FAIpQLSfDE3b0ssxN7aS-wJdNhOeUXP8b1wovn3rDUujiN4tx7Tb9ww/viewform';
 
 // --- PRINCIPLES OF ACTIVITY ---
 export const PRINCIPLES_UK = [

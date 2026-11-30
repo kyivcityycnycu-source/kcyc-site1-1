@@ -20,7 +20,13 @@ const shouldOpenExternalForm = (opp: Opportunity) => {
   if (!link) return false;
   if (opp.hasRegistration === false) return false;
   // Join Form is for «Приєднатися», not opportunities apply
-  if (link === PARTICIPANT_JOIN_FORM_URL || link.includes('UKqw2hm1vRissead6')) return false;
+  if (
+    link === PARTICIPANT_JOIN_FORM_URL ||
+    link.includes('UKqw2hm1vRissead6') ||
+    link.includes('1FAIpQLSfDE3b0ssxN7aS-wJdNhOeUXP8b1wovn3rDUujiN4tx7Tb9ww')
+  ) {
+    return false;
+  }
   return true;
 };
 
