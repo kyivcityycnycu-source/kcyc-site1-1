@@ -442,8 +442,10 @@ export function isOfficeOnlyMember(
   if (ids.length === 0) return false;
   const boardIds = new Set(departments.filter(isBoardDepartment).map((d) => d.id));
   if (ids.some((id) => boardIds.has(id))) return false;
+  const knownIds = new Set(departments.map((d) => d.id));
   const officeIds = new Set(departments.filter((d) => !isBoardDepartment(d)).map((d) => d.id));
-  return ids.every((id) => officeIds.has(id));
+  // Orphan cards (dept deleted from site) count as office-only → sync can remove them
+  return ids.every((id) => officeIds.has(id) || !knownIds.has(id));
 }
 
 /** Accepts image URL string or a team member-like object with `image`. */
