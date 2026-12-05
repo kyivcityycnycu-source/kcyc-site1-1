@@ -59,6 +59,9 @@ const ROLE_EXACT: Record<string, string> = {
   'голова smm': 'Head of SMM',
   'head of hr': 'Head of HR',
   hr: 'HR',
+  'міжнародна комісарка': 'International Commissioner',
+  'міжнародний комісар': 'International Commissioner',
+  'міжнародна комісарка кммр': 'International Commissioner',
 };
 
 const DEPT_EXACT: Record<string, string> = {
@@ -177,28 +180,106 @@ export function localizePersonName(nameUk: string, nameEn?: string): string {
   return preferLatinName(nameUk, nameEn);
 }
 
+/** Labels in «Про людину» bullets. */
+const DETAIL_LABELS: Record<string, string> = {
+  освіта: 'Education',
+  досвід: 'Experience',
+  вік: 'Age',
+  місто: 'City',
+  університет: 'University',
+  школа: 'School',
+  посада: 'Position',
+  хобі: 'Hobbies',
+  інтереси: 'Interests',
+  мова: 'Language',
+  мови: 'Languages',
+  факультет: 'Faculty',
+  спеціальність: 'Major',
+  робота: 'Work',
+  проєкти: 'Projects',
+  проекти: 'Projects',
+};
+
+/** Common value snippets inside detail bullets. */
+const DETAIL_VALUE_PHRASES: [RegExp, string][] = [
+  [/рік\s+в\s+громадській\s+діяльності/gi, '1 year in civic activity'],
+  [/років\s+в\s+громадській\s+діяльності/gi, 'years in civic activity'],
+  [/наразі\s+є\s+членкинею/gi, 'currently a member of'],
+  [/наразі\s+є\s+членом/gi, 'currently a member of'],
+  [/декількох\s+масштабних\s+організацій\s+у\s+києві/gi, 'several major organizations in Kyiv'],
+  [/громадській\s+діяльності/gi, 'civic activity'],
+  [/школа/gi, 'School'],
+  [/університет/gi, 'University'],
+  [/київськ(ий|ого|ому)?/gi, 'Kyiv'],
+  [/ім[.\s]*т\.?\s*шевченка/gi, 'Taras Shevchenko'],
+];
+
 /**
- * Free-text (bio / details): use EN if present;
- * do not dump Ukrainian into the English UI.
+ * Free-text (bio): use EN if Latin; ignore Cyrillic «EN» copies.
  */
 export function localizeFreeText(textUk: string, textEn?: string): string {
   const en = (textEn || '').trim();
-  if (en) return en;
+  if (en && !hasCyrillic(en)) return en;
   const uk = (textUk || '').trim();
   if (!uk) return '';
   if (hasCyrillic(uk)) return '';
   return uk;
 }
 
+function translateDetailLabel(label: string): string {
+  const key = normalizeKey(label);
+  if (DETAIL_LABELS[key]) return DETAIL_LABELS[key];
+  if (!hasCyrillic(label)) return label;
+  return transliterateUkToLat(label);
+}
+
+function translateDetailValue(value: string): string {
+  if (!value) return '';
+  if (!hasCyrillic(value)) return value;
+
+  let out = value;
+  for (const [re, en] of DETAIL_VALUE_PHRASES) {
+    out = out.replace(re, en);
+  }
+  // Leftover Cyrillic → transliterate (names, school titles, etc.)
+  if (hasCyrillic(out)) {
+    out = out
+      .split(/(\s+)/)
+      .map((part) => {
+        if (/^\s+$/.test(part) || !hasCyrillic(part)) return part;
+        return transliterateUkToLat(part);
+      })
+      .join('');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/** One «Освіта: …» / «Досвід: …» line → English. */
+export function localizeDetailLine(line: string): string {
+  const raw = (line || '').trim();
+  if (!raw) return '';
+  if (!hasCyrillic(raw)) return raw;
+
+  const m = raw.match(/^([^:：—\-]+)[:：—\-]\s*(.*)$/s);
+  if (m) {
+    const label = translateDetailLabel(m[1].trim());
+    const value = translateDetailValue(m[2].trim());
+    return value ? `${label}: ${value}` : `${label}:`;
+  }
+  return translateDetailValue(raw);
+}
+
 export function localizeFreeTextList(
   listUk?: string[],
   listEn?: string[]
 ): string[] {
-  if (listEn && listEn.some((x) => (x || '').trim())) {
-    return listEn.map((x) => (x || '').trim()).filter(Boolean);
-  }
-  if (!listUk?.length) return [];
-  // Hide Cyrillic bullets on EN rather than showing untranslated UA
-  if (listUk.some((x) => hasCyrillic(x || ''))) return [];
-  return listUk.map((x) => (x || '').trim()).filter(Boolean);
+  const enList = (listEn || []).map((x) => (x || '').trim()).filter(Boolean);
+  const ukList = (listUk || []).map((x) => (x || '').trim()).filter(Boolean);
+
+  // Prefer real Latin EN lines; Cyrillic «EN» copies are treated as broken
+  const enLatin = enList.filter((x) => !hasCyrillic(x));
+  if (enLatin.length > 0) return enLatin;
+
+  const source = enList.length > 0 ? enList : ukList;
+  return source.map(localizeDetailLine).filter(Boolean);
 }

@@ -1695,7 +1695,8 @@ export const AdminDashboard: React.FC = () => {
 
         details: detailsArray,
 
-        detailsEn: detailsEnArray.length > 0 ? detailsEnArray : detailsArray,
+        // Never copy Ukrainian bullets into detailsEn
+        detailsEn: detailsEnArray,
 
         order: nextOrder
 
