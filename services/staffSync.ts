@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDocs,
   updateDoc,
@@ -19,7 +20,7 @@ import {
 } from '../lib/staffSync';
 import { localizePersonName, localizeRole } from '../lib/localizeContent';
 
-/** Env first; hardcoded fallback keeps Cloudflare build working if var not set. (force CF rebuild) */
+/** Env first; hardcoded fallback keeps Cloudflare build working if var not set. */
 const DEFAULT_STAFF_SYNC_URL =
   'https://script.google.com/macros/s/AKfycbzl1Hh9Cx7dFril9UHOJtLZFN2NW1aUfcrkQ5CCtvW92Ka3JYAh7w1nJiQF_K-119jQtw/exec';
 
@@ -77,11 +78,24 @@ function memberTouchesBoard(m: TeamMember, departments: Department[]): boolean {
   return memberDeptIds(m).some((id) => boardIds.has(id));
 }
 
+/** Prefer card with photo, then any office card. */
+function pickPreferredCard(
+  matches: TeamMember[],
+  departments: Department[]
+): TeamMember | null {
+  const office = matches.filter(
+    (m) => isOfficeOnlyMember(m, departments) || !memberTouchesBoard(m, departments)
+  );
+  if (office.length === 0) return null;
+  return office.find((m) => hasPhoto(m)) || office[0];
+}
+
 /**
  * Sync office departments from Google Sheet JSON.
  * - Never touches Правління / board cards
- * - Never creates a second card if the person already exists (any dept)
- * - Never auto-deletes (safe upsert only)
+ * - Merges same person across spelling variants (Кирил/Кирило)
+ * - Moves existing card to sheet dept/role (no duplicate)
+ * - Deletes office cards not present in the sheet (+ duplicate cards)
  */
 export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
   const rows = await fetchStaffSheetRows();
@@ -116,22 +130,21 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
 
   let updated = 0;
   let added = 0;
-  const deleted = 0; // intentional: no auto-delete
+  let deleted = 0;
+  const touchedIds = new Set<string>();
 
   for (const [key, person] of incomingByKey) {
     const matches = allByKey.get(key) || [];
 
     if (matches.length > 0) {
-      // Prefer an existing office-only card; never create another
-      const officeCard =
-        matches.find((m) => isOfficeOnlyMember(m, departments)) ||
-        matches.find((m) => !memberTouchesBoard(m, departments)) ||
-        null;
+      const officeCard = pickPreferredCard(matches, departments);
 
       if (!officeCard) {
         // Only board/leadership card(s) exist — skip (do not touch, do not duplicate)
         continue;
       }
+
+      touchedIds.add(officeCard.id);
 
       const prevDepts = memberDeptIds(officeCard);
       const nextDepts = [person.departmentId];
@@ -139,31 +152,59 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       const deptChanged =
         officeCard.department !== person.departmentId ||
         prevDepts.join(',') !== nextDepts.join(',');
-      // Fix EN: names via translit, roles via translation (not «Holova KMMR»)
       const fixedNameEn = localizePersonName(officeCard.name, officeCard.nameEn);
       const roleForEn = roleChanged ? person.role : officeCard.role || person.role;
-      const fixedRoleEn = localizeRole(roleForEn, undefined); // always derive from UA role
+      const fixedRoleEn = localizeRole(roleForEn, undefined);
       const nameEnBroken = fixedNameEn !== (officeCard.nameEn || '').trim();
       const roleEnBroken = fixedRoleEn !== (officeCard.roleEn || '').trim();
+      // Prefer sheet spelling when updating empty-photo duplicate names
+      const nameChanged =
+        !hasPhoto(officeCard) &&
+        officeCard.name.trim() !== person.name.trim();
 
-      if (roleChanged || deptChanged || nameEnBroken || roleEnBroken) {
+      if (
+        roleChanged ||
+        deptChanged ||
+        nameEnBroken ||
+        roleEnBroken ||
+        nameChanged
+      ) {
         const patch: Record<string, unknown> = {};
         if (roleChanged) patch.role = person.role;
         if (deptChanged) {
           patch.department = person.departmentId;
           patch.departments = nextDepts;
         }
-        if (nameEnBroken) patch.nameEn = fixedNameEn;
+        if (nameChanged) {
+          patch.name = person.name;
+          patch.nameEn = localizePersonName(person.name);
+        } else if (nameEnBroken) {
+          patch.nameEn = fixedNameEn;
+        }
         if (roleEnBroken) patch.roleEn = fixedRoleEn;
         await updateDoc(doc(db, 'team', officeCard.id), patch);
         updated += 1;
+      }
+
+      // Remove duplicate office cards for the same person (e.g. old «Відеограф» + new empty PR card)
+      for (const dup of matches) {
+        if (dup.id === officeCard.id) continue;
+        if (memberTouchesBoard(dup, departments)) continue;
+        if (!isOfficeOnlyMember(dup, departments) && memberTouchesBoard(dup, departments)) {
+          continue;
+        }
+        // Only delete pure office duplicates
+        if (!isOfficeOnlyMember(dup, departments)) continue;
+        await deleteDoc(doc(db, 'team', dup.id));
+        touchedIds.add(dup.id);
+        deleted += 1;
       }
       continue;
     }
 
     // Brand-new person → create empty-photo card in office dept
     const deptMembers = team.filter((m) => m.department === person.departmentId);
-    await addDoc(collection(db, 'team'), {
+    const created = await addDoc(collection(db, 'team'), {
       name: person.name,
       nameEn: localizePersonName(person.name),
       role: person.role,
@@ -179,7 +220,21 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       detailsEn: [],
       order: deptMembers.length,
     });
+    touchedIds.add(created.id);
     added += 1;
+  }
+
+  // Delete office-only people who are no longer in the sheet
+  for (const m of team) {
+    if (touchedIds.has(m.id)) continue;
+    if (!isOfficeOnlyMember(m, departments)) continue;
+    if (memberTouchesBoard(m, departments)) continue;
+
+    const key = normalizePersonKey(m.name);
+    if (key && incomingByKey.has(key)) continue;
+
+    await deleteDoc(doc(db, 'team', m.id));
+    deleted += 1;
   }
 
   return {

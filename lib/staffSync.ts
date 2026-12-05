@@ -43,6 +43,18 @@ const OFFICE_DEPT_ALIASES: { test: RegExp; hints: string[] }[] = [
   { test: /фандрайз|fundraising|фандрейз/i, hints: ['фандрайз', 'fundraising', 'фандрейз'] },
 ];
 
+/**
+ * Soft-stem so «Кирил» ≈ «Кирило», «Анастасія» ≈ «Анастасия».
+ * Surname stays stable; only trims a trailing vowel on long enough tokens.
+ */
+function stemNameWord(word: string): string {
+  let w = word.toLowerCase();
+  if (w.length >= 5) {
+    w = w.replace(/[аееиіоуяюєї]$/u, '');
+  }
+  return w;
+}
+
 export function normalizePersonKey(name: string): string {
   const words = name
     .toLowerCase()
@@ -51,6 +63,7 @@ export function normalizePersonKey(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
+    .map(stemNameWord)
     .sort((a, b) => a.localeCompare(b, 'uk'));
   return words.join(' ');
 }
