@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 
 import { 
 
-  Users, FileText, Calendar, LogOut, Plus, Search, Trash2, Edit2, Download, Briefcase, CheckCircle, XCircle, Clock, Loader2, Save, GripVertical, List, Languages, Image as ImageIcon, Smile, Filter, ChevronDown, ChevronUp, Building2, Palette, Handshake, Link as LinkIcon, Settings, Mail, Instagram, Menu, X, Sun, Moon, Heart, Lock, Unlock
+  Users, FileText, Calendar, LogOut, Plus, Search, Trash2, Edit2, Download, Briefcase, CheckCircle, XCircle, Clock, Loader2, Save, GripVertical, List, Languages, Image as ImageIcon, Smile, Filter, ChevronDown, ChevronUp, Building2, Palette, Handshake, Link as LinkIcon, Settings, Mail, Instagram, Menu, X, Sun, Moon, Heart, Lock, Unlock, RefreshCw
 
 } from 'lucide-react';
 
@@ -23,6 +23,9 @@ import { ContactSubmission, DocumentItem, Project, Opportunity, TeamMember, Depa
 import { ApplicationDetailsModal } from '../components/ApplicationDetailsModal';
 import { AdminFormBuilder } from '../components/AdminFormBuilder';
 import { compressImage } from '../lib/imageUtils';
+import { syncOfficeStaffFromSheet } from '../services/staffSync';
+import { getPersonInitials, hasPhoto, type StaffSyncReport } from '../lib/staffSync';
+import { hasCyrillic, transliterateUkToLat } from '../lib/transliterate';
 
 // We will dynamically import xlsx when needed to avoid window.fetch overwrite error
 
@@ -134,6 +137,12 @@ export const AdminDashboard: React.FC = () => {
   const [teamDetailsStr, setTeamDetailsStr] = useState('');
 
   const [teamDetailsEnStr, setTeamDetailsEnStr] = useState('');
+
+  const [staffSyncing, setStaffSyncing] = useState(false);
+
+  const [staffSyncReport, setStaffSyncReport] = useState<StaffSyncReport | null>(null);
+
+  const [staffSyncError, setStaffSyncError] = useState<string | null>(null);
 
 
 
@@ -1591,6 +1600,26 @@ export const AdminDashboard: React.FC = () => {
 
   // ... (Reused Handlers: Team, Department, Project, Opps, Docs) ...
 
+  const handleSyncOfficeStaff = async () => {
+    if (staffSyncing) return;
+    const ok = window.confirm(
+      'Синхронізувати відділи офісу з Google Таблиці?\n\n• Правління не чіпається\n• Хто вже є — лише оновлення посади/відділу (без дублікатів)\n• Нових додасть без фото\n• Нікого автоматично не видаляє'
+    );
+    if (!ok) return;
+
+    setStaffSyncing(true);
+    setStaffSyncError(null);
+    setStaffSyncReport(null);
+    try {
+      const report = await syncOfficeStaffFromSheet();
+      setStaffSyncReport(report);
+    } catch (err: any) {
+      setStaffSyncError(err?.message || 'Помилка синхронізації');
+    } finally {
+      setStaffSyncing(false);
+    }
+  };
+
   const handleSaveTeamMember = async (e: React.FormEvent) => {
 
     e.preventDefault();
@@ -1640,7 +1669,10 @@ export const AdminDashboard: React.FC = () => {
 
         name: newTeamMember.name || '',
 
-        nameEn: newTeamMember.nameEn || newTeamMember.name || '',
+        nameEn:
+          newTeamMember.nameEn && !hasCyrillic(newTeamMember.nameEn)
+            ? newTeamMember.nameEn
+            : transliterateUkToLat(newTeamMember.nameEn || newTeamMember.name || ''),
 
         department: primaryDept,
 
@@ -1648,7 +1680,10 @@ export const AdminDashboard: React.FC = () => {
 
         role: newTeamMember.role || '',
 
-        roleEn: newTeamMember.roleEn || newTeamMember.role || '',
+        roleEn:
+          newTeamMember.roleEn && !hasCyrillic(newTeamMember.roleEn)
+            ? newTeamMember.roleEn
+            : transliterateUkToLat(newTeamMember.roleEn || newTeamMember.role || ''),
 
         bio: newTeamMember.bio || '',
 
@@ -3580,7 +3615,7 @@ export const AdminDashboard: React.FC = () => {
 
              {/* Toggle between Members and Departments */}
 
-             <div className="flex flex-col sm:flex-row gap-4 mb-4">
+             <div className="flex flex-col sm:flex-row gap-4 mb-4 flex-wrap items-stretch sm:items-center">
 
                 <button 
 
@@ -3606,7 +3641,46 @@ export const AdminDashboard: React.FC = () => {
 
                 </button>
 
+                <button
+                  type="button"
+                  onClick={handleSyncOfficeStaff}
+                  disabled={staffSyncing}
+                  className="sm:ml-auto px-4 py-2 rounded-lg font-bold transition-all bg-kmmr-pink text-white hover:bg-opacity-90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-kmmr-pink/20"
+                >
+                  {staffSyncing ? <Loader2 className="animate-spin" size={18} /> : <RefreshCw size={18} />}
+                  Синхронізувати відділи
+                </button>
+
              </div>
+
+             {(staffSyncReport || staffSyncError) && (
+               <div
+                 className={`p-4 rounded-xl border text-sm font-medium ${
+                   staffSyncError
+                     ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
+                     : 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-800 dark:text-green-300'
+                 }`}
+               >
+                 {staffSyncError ? (
+                   <p>{staffSyncError}</p>
+                 ) : staffSyncReport ? (
+                   <div className="space-y-1">
+                     <p>
+                       Оновлено: {staffSyncReport.updated}, Додано: {staffSyncReport.added}, Видалено:{' '}
+                       {staffSyncReport.deleted}
+                     </p>
+                     {staffSyncReport.skippedVacancies > 0 && (
+                       <p className="opacity-80">Пропущено вакансій: {staffSyncReport.skippedVacancies}</p>
+                     )}
+                     {staffSyncReport.unmatchedHeaders.length > 0 && (
+                       <p className="opacity-80">
+                         Не зіставлено заголовків: {staffSyncReport.unmatchedHeaders.join('; ')}
+                       </p>
+                     )}
+                   </div>
+                 ) : null}
+               </div>
+             )}
 
 
 
@@ -4194,9 +4268,13 @@ export const AdminDashboard: React.FC = () => {
 
                                   <div className="text-gray-300 dark:text-gray-600 hidden md:block"><GripVertical size={20}/></div>
 
-                                  <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 bg-gray-100 dark:bg-gray-800">
+                                  <div className="w-12 h-12 rounded-full overflow-hidden shrink-0 bg-kmmr-blue flex items-center justify-center">
 
-                                     <img src={member.image} alt="" className="w-full h-full object-cover"/>
+                                     {hasPhoto(member.image) ? (
+                                       <img src={member.image} alt="" className="w-full h-full object-cover"/>
+                                     ) : (
+                                       <span className="text-white text-xs font-black tracking-wide">{getPersonInitials(member.name)}</span>
+                                     )}
 
                                   </div>
 

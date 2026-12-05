@@ -6,11 +6,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { onSnapshot, query, collection } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
 import { Instagram, Copy, Check } from 'lucide-react';
-import { OptimizedImage } from './ui/OptimizedImage';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { preloadImageUrls } from '../lib/preload';
 import { motion, AnimatePresence } from 'motion/react';
 import { TeamSkeletonGrid } from './ui/SectionSkeleton';
+import { TeamAvatar } from './ui/TeamAvatar';
+import { hasPhoto } from '../lib/staffSync';
 
 interface TeamSectionProps {
   onlyModal?: boolean;
@@ -84,8 +85,7 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
 
         if (fetchedTeam.length > 0) {
           setTeamMembers(fetchedTeam);
-          // Preload member photos
-          preloadImageUrls(fetchedTeam.map(m => m.image).filter(Boolean));
+          preloadImageUrls(fetchedTeam.map(m => m.image).filter(hasPhoto));
         } else {
           setTeamMembers(language === 'uk' ? TEAM_MEMBERS_UK : TEAM_MEMBERS_EN);
         }
@@ -147,10 +147,11 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
         {selectedMember && (
           <div className="flex flex-col lg:flex-row landscape:flex-row overflow-hidden bg-white dark:bg-gray-800 transition-colors text-left w-full lg:h-[500px] xl:h-[580px] landscape:h-[250px] landscape:sm:h-[300px] landscape:md:h-[300px] landscape:lg:h-[500px] landscape:xl:h-[580px]">
             <div className="relative w-full aspect-square lg:w-[500px] lg:h-[500px] xl:w-[580px] xl:h-[580px] landscape:w-[250px] landscape:h-[250px] landscape:sm:w-[300px] landscape:sm:h-[300px] landscape:md:w-[300px] landscape:md:h-[300px] landscape:lg:w-[500px] landscape:lg:h-[500px] landscape:xl:w-[580px] landscape:xl:h-[580px] bg-gray-100 dark:bg-gray-700 shrink-0 overflow-hidden">
-              <OptimizedImage 
-                src={selectedMember.image} 
-                alt={getMemberName(selectedMember)} 
-                className="absolute inset-0 w-full h-full object-cover animate-fade-in"
+              <TeamAvatar
+                name={getMemberName(selectedMember)}
+                image={selectedMember.image}
+                className="absolute inset-0 animate-fade-in"
+                imgClassName="absolute inset-0 w-full h-full object-cover animate-fade-in"
                 containerClassName="absolute inset-0 w-full h-full"
               />
             </div>
@@ -301,10 +302,10 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
                           className="group relative bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700 overflow-hidden cursor-pointer hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kmmr-pink"
                         >
                           <div className="aspect-square overflow-hidden bg-gray-100 dark:bg-gray-700">
-                            <OptimizedImage 
-                              src={member.image} 
-                              alt={getMemberName(member)} 
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            <TeamAvatar
+                              name={getMemberName(member)}
+                              image={member.image}
+                              imgClassName="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                               containerClassName="w-full h-full"
                             />
                           </div>
@@ -332,10 +333,11 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
         {selectedMember && (
           <div className="flex flex-col lg:flex-row landscape:flex-row overflow-hidden bg-white dark:bg-gray-800 transition-colors text-left w-full lg:h-[500px] xl:h-[580px] landscape:h-[250px] landscape:sm:h-[300px] landscape:md:h-[300px] landscape:lg:h-[500px] landscape:xl:h-[580px]">
             <div className="relative w-full aspect-square lg:w-[500px] lg:h-[500px] xl:w-[580px] xl:h-[580px] landscape:w-[250px] landscape:h-[250px] landscape:sm:w-[300px] landscape:sm:h-[300px] landscape:md:w-[300px] landscape:md:h-[300px] landscape:lg:w-[500px] landscape:lg:h-[500px] landscape:xl:w-[580px] landscape:xl:h-[580px] bg-gray-100 dark:bg-gray-700 shrink-0 overflow-hidden">
-              <OptimizedImage 
-                src={selectedMember.image} 
-                alt={getMemberName(selectedMember)} 
-                className="absolute inset-0 w-full h-full object-cover animate-fade-in"
+              <TeamAvatar
+                name={getMemberName(selectedMember)}
+                image={selectedMember.image}
+                className="absolute inset-0 animate-fade-in"
+                imgClassName="absolute inset-0 w-full h-full object-cover animate-fade-in"
                 containerClassName="absolute inset-0 w-full h-full"
               />
             </div>

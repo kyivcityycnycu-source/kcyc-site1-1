@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID: string;
   readonly VITE_FIREBASE_MEASUREMENT_ID: string;
   readonly VITE_GA_MEASUREMENT_ID: string;
+  /** Google Apps Script JSON endpoint for office staff sync */
+  readonly VITE_STAFF_SYNC_URL: string;
 }
 
 interface ImportMeta {
