@@ -17,7 +17,7 @@ import {
   normalizePersonKey,
   parseStaffSheetRows,
 } from '../lib/staffSync';
-import { hasCyrillic, transliterateUkToLat } from '../lib/transliterate';
+import { preferLatinName, transliterateUkToLat } from '../lib/transliterate';
 
 /** Env first; hardcoded fallback keeps Cloudflare build working if var not set. (force CF rebuild) */
 const DEFAULT_STAFF_SYNC_URL =
@@ -139,11 +139,12 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       const deptChanged =
         officeCard.department !== person.departmentId ||
         prevDepts.join(',') !== nextDepts.join(',');
-      // Fix EN fields that were wrongly saved as Cyrillic copy
-      const nameEnBroken =
-        !officeCard.nameEn || hasCyrillic(officeCard.nameEn);
-      const roleEnBroken =
-        !officeCard.roleEn || hasCyrillic(officeCard.roleEn);
+      // Fix EN: empty, Cyrillic copy, or machine-translation («Кукло»→«doll»)
+      const fixedNameEn = preferLatinName(officeCard.name, officeCard.nameEn);
+      const roleForEn = roleChanged ? person.role : officeCard.role || person.role;
+      const fixedRoleEn = preferLatinName(roleForEn, officeCard.roleEn);
+      const nameEnBroken = fixedNameEn !== (officeCard.nameEn || '').trim();
+      const roleEnBroken = fixedRoleEn !== (officeCard.roleEn || '').trim();
 
       if (roleChanged || deptChanged || nameEnBroken || roleEnBroken) {
         const patch: Record<string, unknown> = {};
@@ -152,10 +153,8 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
           patch.department = person.departmentId;
           patch.departments = nextDepts;
         }
-        if (nameEnBroken) patch.nameEn = transliterateUkToLat(officeCard.name);
-        if (roleEnBroken) {
-          patch.roleEn = transliterateUkToLat(roleChanged ? person.role : officeCard.role || person.role);
-        }
+        if (nameEnBroken) patch.nameEn = fixedNameEn;
+        if (roleEnBroken) patch.roleEn = fixedRoleEn;
         await updateDoc(doc(db, 'team', officeCard.id), patch);
         updated += 1;
       }

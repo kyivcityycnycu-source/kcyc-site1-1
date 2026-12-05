@@ -86,3 +86,35 @@ export function transliterateUkToLat(text: string): string {
 export function hasCyrillic(text: string): boolean {
   return /[а-яА-ЯіїєґІЇЄҐ]/.test(text);
 }
+
+/**
+ * Prefer a stored EN name only if it looks like a transliteration of the UA name.
+ * Catches empty/Cyrillic fields and machine-translations like «Кукло» → «doll».
+ */
+export function preferLatinName(nameUk: string, nameEn?: string): string {
+  const expected = transliterateUkToLat(nameUk);
+  if (!nameEn?.trim() || hasCyrillic(nameEn)) return expected;
+
+  const exp = expected
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const en = nameEn
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  if (exp.length === 0) return nameEn.trim();
+
+  const fuzzyHit = (a: string, b: string) => {
+    const n = Math.min(3, a.length, b.length);
+    if (n < 2) return a === b;
+    return a.slice(0, n) === b.slice(0, n);
+  };
+
+  const looksLikeTranslit = exp.every((e) =>
+    en.some((x) => fuzzyHit(e, x) || fuzzyHit(x, e))
+  );
+
+  return looksLikeTranslit ? nameEn.trim() : expected;
+}

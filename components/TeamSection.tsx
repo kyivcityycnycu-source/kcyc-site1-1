@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { TeamSkeletonGrid } from './ui/SectionSkeleton';
 import { TeamAvatar } from './ui/TeamAvatar';
 import { hasPhoto } from '../lib/staffSync';
+import { preferLatinName } from '../lib/transliterate';
 
 interface TeamSectionProps {
   onlyModal?: boolean;
@@ -112,9 +113,11 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
     });
   };
 
-  // Helper to get localized text
-  const getMemberName = (m: TeamMember) => language === 'uk' ? m.name : (m.nameEn || m.name);
-  const getMemberRole = (m: TeamMember) => language === 'uk' ? m.role : (m.roleEn || m.role);
+  // Helper to get localized text (EN names via translit — avoids «Кукло»→«doll» leftovers)
+  const getMemberName = (m: TeamMember) =>
+    language === 'uk' ? m.name : preferLatinName(m.name, m.nameEn);
+  const getMemberRole = (m: TeamMember) =>
+    language === 'uk' ? m.role : preferLatinName(m.role, m.roleEn);
   const getMemberBio = (m: TeamMember) => language === 'uk' ? m.bio : (m.bioEn || m.bio);
   const getMemberDetails = (m: TeamMember) => language === 'uk' ? m.details : (m.detailsEn || m.details);
 
