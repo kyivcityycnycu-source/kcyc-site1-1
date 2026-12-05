@@ -11,7 +11,7 @@ import { preloadImageUrls } from '../lib/preload';
 import { motion, AnimatePresence } from 'motion/react';
 import { TeamSkeletonGrid } from './ui/SectionSkeleton';
 import { TeamAvatar } from './ui/TeamAvatar';
-import { hasPhoto } from '../lib/staffSync';
+import { cleanStaffRole, hasPhoto, mergeRoles, roleRank } from '../lib/staffSync';
 import {
   localizeDeptName,
   localizeFreeText,
@@ -109,21 +109,38 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
     };
   }, [language]);
 
-  // Function to get members for a specific department
+  // Function to get members for a specific department (head → deputy → staff → volunteer)
   const getMembersByDept = (deptId: string) => {
-    return teamMembers.filter(m => {
-      if (Array.isArray(m.departments) && m.departments.length > 0) {
-        return m.departments.includes(deptId);
-      }
-      return m.department === deptId;
-    });
+    return teamMembers
+      .filter((m) => {
+        if (Array.isArray(m.departments) && m.departments.length > 0) {
+          return m.departments.includes(deptId);
+        }
+        return m.department === deptId;
+      })
+      .sort((a, b) => {
+        const rankA = Math.min(...(a.role || '').split(',').map((r) => roleRank(r)), 2);
+        const rankB = Math.min(...(b.role || '').split(',').map((r) => roleRank(r)), 2);
+        if (rankA !== rankB) return rankA - rankB;
+        const orderA = a.order !== undefined ? a.order : 999;
+        const orderB = b.order !== undefined ? b.order : 999;
+        if (orderA !== orderB) return orderA - orderB;
+        return (a.name || '').localeCompare(b.name || '', 'uk');
+      });
   };
 
   // UK as-is; EN = translate titles/depts, transliterate names, hide untranslated bios
   const getMemberName = (m: TeamMember) =>
     language === 'uk' ? m.name : localizePersonName(m.name, m.nameEn);
-  const getMemberRole = (m: TeamMember) =>
-    language === 'uk' ? m.role : localizeRole(m.role, m.roleEn);
+  const getMemberRole = (m: TeamMember) => {
+    const cleaned = mergeRoles(cleanStaffRole(m.role || ''));
+    if (language === 'uk') return cleaned;
+    return cleaned
+      .split(',')
+      .map((bit) => localizeRole(bit.trim(), undefined))
+      .filter(Boolean)
+      .join(', ');
+  };
   const getMemberBio = (m: TeamMember) =>
     language === 'uk' ? m.bio : localizeFreeText(m.bio, m.bioEn);
   const getMemberDetails = (m: TeamMember) =>

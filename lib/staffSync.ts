@@ -9,6 +9,8 @@ export type ParsedStaffPerson = {
   name: string;
   role: string;
   departmentId: string;
+  /** All office depts this person appears under in the sheet. */
+  departmentIds?: string[];
 };
 
 export type StaffSyncReport = {
@@ -73,6 +75,76 @@ export function formatStaffName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) return `${parts[0]} ${parts[1]}`;
   return parts[0] || '';
+}
+
+/** Drop sheet noise like «(керівник структурного підрозділу)». */
+export function cleanStaffRole(role: string): string {
+  return (role || '')
+    .replace(/\(\s*керівни[кц]я?\s+структурного\s+підрозділу\s*\)/gi, '')
+    .replace(/\(\s*керівник\s+структурного\s+підрозділу\s*\)/gi, '')
+    .replace(/\([^)]*структурн[^)]*підрозділ[^)]*\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+,/g, ',')
+    .trim();
+}
+
+/**
+ * Hierarchy inside a department (left → right):
+ * 0 head → 1 deputy → 2 staff → 3 volunteer
+ */
+export function roleRank(role: string): number {
+  const r = cleanStaffRole(role).toLowerCase();
+  if (!r) return 2;
+  if (/волонтер|volunteer/.test(r)) return 3;
+  if (/заступник|deputy/.test(r)) return 1;
+  if (
+    /керівник|керівниця|head of|^голова\b|smm\s*менеджер|^pr\s*менеджер|head\b/.test(r)
+  ) {
+    return 0;
+  }
+  return 2;
+}
+
+export function splitRoles(role: string): string[] {
+  return cleanStaffRole(role)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Merge titles without duplicates; sort by hierarchy. */
+export function mergeRoles(...parts: string[]): string {
+  const items: string[] = [];
+  for (const part of parts) {
+    for (const bit of splitRoles(part)) {
+      const key = bit.toLowerCase();
+      if (!items.some((x) => x.toLowerCase() === key)) items.push(bit);
+    }
+  }
+  return items.sort((a, b) => roleRank(a) - roleRank(b) || a.localeCompare(b, 'uk')).join(', ');
+}
+
+export function mergeDeptIds(...lists: (string | string[] | undefined)[]): string[] {
+  const out: string[] = [];
+  for (const list of lists) {
+    const arr = Array.isArray(list) ? list : list ? [list] : [];
+    for (const id of arr) {
+      if (id && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+
+/** Best primary department: the one tied to the highest-ranked role chunk if possible. */
+export function primaryDeptFromRoles(
+  role: string,
+  deptIds: string[],
+  fallback: string
+): string {
+  if (deptIds.length === 0) return fallback;
+  if (deptIds.length === 1) return deptIds[0];
+  // Prefer first dept id when head/deputy present — caller usually puts sheet dept first
+  return deptIds[0] || fallback;
 }
 
 export function getPersonInitials(name: string): string {
@@ -223,17 +295,48 @@ export function parseStaffSheetRows(
       if (inLeadershipZone || !currentDeptId || isLeadershipRole(colA)) continue;
 
       const names = splitStaffNames(colB);
+      const role = cleanStaffRole(colA || 'Учасник') || 'Учасник';
       for (const name of names) {
         people.push({
           name,
-          role: colA || 'Учасник',
+          role,
           departmentId: currentDeptId,
+          departmentIds: [currentDeptId],
         });
       }
     }
   }
 
-  return { people, skippedVacancies, unmatchedHeaders: [...new Set(unmatchedHeaders)] };
+  // Merge same person across rows/depts (e.g. PR deputy + SMM videographer)
+  const merged = new Map<string, ParsedStaffPerson>();
+  for (const p of people) {
+    const key = normalizePersonKey(p.name);
+    if (!key) continue;
+    const prev = merged.get(key);
+    if (!prev) {
+      merged.set(key, {
+        ...p,
+        departmentIds: p.departmentIds || [p.departmentId],
+      });
+      continue;
+    }
+    const departmentIds = mergeDeptIds(prev.departmentIds, prev.departmentId, p.departmentIds, p.departmentId);
+    // Prefer higher-ranked role's dept as primary
+    const primary =
+      roleRank(p.role) < roleRank(prev.role) ? p.departmentId : prev.departmentId;
+    merged.set(key, {
+      name: prev.name,
+      role: mergeRoles(prev.role, p.role),
+      departmentId: primary,
+      departmentIds,
+    });
+  }
+
+  return {
+    people: [...merged.values()],
+    skippedVacancies,
+    unmatchedHeaders: [...new Set(unmatchedHeaders)],
+  };
 }
 
 export function memberDeptIds(m: TeamMember): string[] {
