@@ -19,6 +19,8 @@ export type StaffSyncReport = {
   deleted: number;
   skippedVacancies: number;
   unmatchedHeaders: string[];
+  /** Set when delete was skipped because some sheet dept headers didn't match. */
+  deleteSkippedReason?: string;
 };
 
 const BOARD_SECTION_RE =
@@ -36,13 +38,27 @@ const STRUCTURAL_UNIT_RE = /структурн(ий|ого)?\s*підрозді�
 /** Office department aliases for matching sheet headers → site departments. */
 const OFFICE_DEPT_ALIASES: { test: RegExp; hints: string[] }[] = [
   { test: /міжнародн|international/i, hints: ['міжнарод', 'international'] },
-  { test: /\bhr\b|ейчар|людськ.*ресурс/i, hints: ['hr', 'ейчар', 'людськ'] },
-  { test: /\bit\b|айти|інформац.*технол/i, hints: ['it', 'айти', 'інформ'] },
+  {
+    test: /\bhr\b|hr-|ейчар|людськ.*ресурс|hr\s*відд/i,
+    hints: ['hr', 'ейчар', 'людськ', 'human'],
+  },
+  {
+    // «IT-відділ», «ІТ відділ», «Айті»
+    test: /(^|[^a-zа-яіїєґ])it([^a-zа-яіїєґ]|$)|іт[^a-zа-яіїєґ]|айт[иі]|інформац.*технол|digital|диджитал/i,
+    hints: ['it', 'іт', 'айти', 'айті', 'інформ', 'digital', 'диджитал', 'tech', 'техн'],
+  },
   { test: /\bsmm\b|есемем|соцмереж/i, hints: ['smm', 'есемем', 'соцмереж'] },
-  { test: /піар|\bpr\b|піар|зв.?язк.*громад/i, hints: ['піар', 'pr', 'зв\'язк'] },
-  { test: /проєктн|проектн|project/i, hints: ['проєкт', 'проект', 'project'] },
+  { test: /піар|\bpr\b|pr\s*відд|зв.?язк.*громад/i, hints: ['піар', 'pr', "зв'язк"] },
+  {
+    test: /проєктн|проектн|project/i,
+    hints: ['проєкт', 'проект', 'project'],
+  },
   { test: /секретаріат|secretariat/i, hints: ['секретаріат', 'secretariat'] },
-  { test: /фандрайз|fundraising|фандрейз/i, hints: ['фандрайз', 'fundraising', 'фандрейз'] },
+  {
+    // «Фандрайзингова команда» / Fundraising
+    test: /фандр|fundraising|fundrais/i,
+    hints: ['фандр', 'fundraising', 'fundrais', 'ресурс'],
+  },
 ];
 
 /**
@@ -192,7 +208,14 @@ export function isLeadershipRole(colA: string): boolean {
 
 /** Only rows like «HR відділ (структурний підрозділ)» open an office department. */
 export function isStructuralDepartmentHeader(colA: string): boolean {
-  return STRUCTURAL_UNIT_RE.test(colA.trim());
+  const t = colA.trim();
+  // Role lines like «Керівник IT-відділу (керівник структурного підрозділу)» are NOT dept headers
+  if (/\(\s*керівни[кц]я?\s+структурного\s+підрозділу\s*\)/i.test(t)) return false;
+  if (/^(керівни[кц]|заступник|менеджер|асистент|комісар|координатор|фахівець)/i.test(t)) {
+    return false;
+  }
+  // Real unit titles: «IT-відділ (структурний підрозділ)», «SMM команда (структурний підрозділ)»
+  return STRUCTURAL_UNIT_RE.test(t);
 }
 
 /** Split «А, Б, В» into separate people. */
@@ -211,9 +234,17 @@ function normalizeDeptLabel(raw: string): string {
     .replace(/\(.*?\)/g, ' ')
     .replace(/структурн(ий|ого)?\s*підрозділ/gi, ' ')
     .replace(/команда|відділ|dept\.?|department|team/gi, ' ')
+    // Fold lookalike letters so «Айті» ≈ «айти», «ІТ» ≈ «it»
+    .replace(/і/g, 'и')
+    .replace(/ї/g, 'и')
+    .replace(/ё/g, 'е')
     .replace(/[^a-zа-яіїєґё0-9\s]/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function deptSearchBlob(d: Department): string {
+  return `${d.name || ''} ${d.nameEn || ''} ${d.id || ''}`.toLowerCase();
 }
 
 export function matchDepartmentId(
@@ -224,17 +255,49 @@ export function matchDepartmentId(
   const normalized = normalizeDeptLabel(header);
   if (!normalized) return null;
 
-  // Alias pass
-  for (const alias of OFFICE_DEPT_ALIASES) {
-    if (!alias.test.test(header) && !alias.test.test(normalized)) continue;
-    const found = officeDepts.find((d) => {
-      const blob = `${d.name} ${d.nameEn || ''} ${d.id}`.toLowerCase();
-      return alias.hints.some((h) => blob.includes(h.toLowerCase()));
-    });
-    if (found) return found.id;
+  // 1) Exact normalized equality (Фандрайзингова команда ↔ Фандрайзингова)
+  for (const d of officeDepts) {
+    for (const n of [d.name, d.nameEn, d.id]) {
+      if (!n) continue;
+      if (normalizeDeptLabel(String(n)) === normalized) return d.id;
+    }
   }
 
-  // Direct fuzzy: header contains dept name or vice versa
+  // 2) Alias category → dept hints (IT / HR / fundraising / …)
+  for (const alias of OFFICE_DEPT_ALIASES) {
+    if (!alias.test.test(header) && !alias.test.test(normalized)) continue;
+
+    const found = officeDepts.find((d) => {
+      const blob = deptSearchBlob(d);
+      const blobNorm = normalizeDeptLabel(blob);
+      return alias.hints.some((h) => {
+        const hh = h.toLowerCase();
+        return blob.includes(hh) || blobNorm.includes(hh);
+      });
+    });
+    if (found) return found.id;
+
+    // Alias matched the sheet header but hints missed site naming —
+    // pick best fuzzy among all office depts by shared token / includes
+    let bestAlias: { id: string; score: number } | null = null;
+    for (const d of officeDepts) {
+      const nn = normalizeDeptLabel(deptSearchBlob(d));
+      if (!nn) continue;
+      let score = 0;
+      if (normalized.includes(nn) || nn.includes(normalized)) {
+        score = Math.min(normalized.length, nn.length) + 10;
+      } else {
+        const tokens = normalized.split(' ').filter((t) => t.length >= 3);
+        score = tokens.reduce((acc, t) => acc + (nn.includes(t) ? t.length : 0), 0);
+      }
+      if (score > 0 && (!bestAlias || score > bestAlias.score)) {
+        bestAlias = { id: d.id, score };
+      }
+    }
+    if (bestAlias && bestAlias.score >= 3) return bestAlias.id;
+  }
+
+  // 3) Direct fuzzy: header ↔ dept name
   let best: { id: string; score: number } | null = null;
   for (const d of officeDepts) {
     const names = [d.name, d.nameEn, d.id].filter(Boolean) as string[];
@@ -253,13 +316,21 @@ export function matchDepartmentId(
 export function parseStaffSheetRows(
   rows: StaffSheetRow[],
   departments: Department[]
-): { people: ParsedStaffPerson[]; skippedVacancies: number; unmatchedHeaders: string[] } {
+): {
+  people: ParsedStaffPerson[];
+  skippedVacancies: number;
+  unmatchedHeaders: string[];
+  /** Every office-section name key from the sheet (even under unmatched headers). */
+  sheetPersonKeys: string[];
+} {
   const people: ParsedStaffPerson[] = [];
   const unmatchedHeaders: string[] = [];
+  const sheetPersonKeys = new Set<string>();
   let skippedVacancies = 0;
   let currentDeptId: string | null = null;
   // Everything BEFORE the first «(структурний підрозділ)» = керівний штаб (ручний, ігнор)
   let inLeadershipZone = true;
+  let inOfficeBlock = false; // true after first structural unit header
 
   for (const row of rows) {
     const colA = String(row.colA ?? '').trim();
@@ -273,6 +344,7 @@ export function parseStaffSheetRows(
 
     // Structural department header → leave leadership zone
     if (colA && !colB && isStructuralDepartmentHeader(colA)) {
+      inOfficeBlock = true;
       const matched = matchDepartmentId(colA, departments);
       if (matched) {
         currentDeptId = matched;
@@ -294,18 +366,25 @@ export function parseStaffSheetRows(
 
     // Vacant role under current office dept
     if (colA && !colB) {
-      if (!inLeadershipZone && currentDeptId) skippedVacancies += 1;
+      if (!inLeadershipZone && (currentDeptId || inOfficeBlock)) skippedVacancies += 1;
       continue;
     }
 
     // Person row(s)
     if (colB) {
       // Керівний штаб + ролі на кшталт «Секретар КММР» — ніколи не синкаємо
-      if (inLeadershipZone || !currentDeptId || isLeadershipRole(colA)) continue;
+      if (inLeadershipZone || isLeadershipRole(colA)) continue;
+      if (!inOfficeBlock) continue;
 
       const names = splitStaffNames(colB);
       const role = cleanStaffRole(colA || 'Учасник') || 'Учасник';
       for (const name of names) {
+        const key = normalizePersonKey(name);
+        if (key) sheetPersonKeys.add(key);
+
+        // Only upsert when dept header matched a site department
+        if (!currentDeptId) continue;
+
         people.push({
           name,
           role,
@@ -345,6 +424,7 @@ export function parseStaffSheetRows(
     people: [...merged.values()],
     skippedVacancies,
     unmatchedHeaders: [...new Set(unmatchedHeaders)],
+    sheetPersonKeys: [...sheetPersonKeys],
   };
 }
 

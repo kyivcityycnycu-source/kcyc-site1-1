@@ -3789,6 +3789,11 @@ export const AdminDashboard: React.FC = () => {
                      {staffSyncReport.skippedVacancies > 0 && (
                        <p className="opacity-80">Пропущено вакансій: {staffSyncReport.skippedVacancies}</p>
                      )}
+                     {staffSyncReport.deleteSkippedReason && (
+                       <p className="opacity-90 text-amber-700 dark:text-amber-300">
+                         {staffSyncReport.deleteSkippedReason}
+                       </p>
+                     )}
                      {staffSyncReport.unmatchedHeaders.length > 0 && (
                        <p className="opacity-80">
                          Не зіставлено заголовків: {staffSyncReport.unmatchedHeaders.join('; ')}

@@ -162,15 +162,24 @@ export async function syncOfficeStaffFromSheet(
   const rows = await fetchStaffSheetRows();
   const { team, departments } = await loadTeamAndDepartments();
 
-  const { people, skippedVacancies, unmatchedHeaders } = parseStaffSheetRows(
-    rows,
-    departments
-  );
+  const { people, skippedVacancies, unmatchedHeaders, sheetPersonKeys } =
+    parseStaffSheetRows(rows, departments);
 
-  if (people.length === 0) {
+  const sheetKeySet = new Set(sheetPersonKeys);
+
+  if (people.length === 0 && sheetKeySet.size === 0) {
     throw new Error(
       'З таблиці прийшло 0 людей у відділах офісу — синхронізацію скасовано, нічого не змінено.'
     );
+  }
+
+  // Hard safety: if dept headers didn't match, never mass-delete
+  let deleteSkippedReason: string | undefined;
+  if (opts.deleteMissing && unmatchedHeaders.length > 0) {
+    opts = { ...opts, deleteMissing: false };
+    deleteSkippedReason =
+      `Видалення пропущено: не зіставлено відділи зі штатки (${unmatchedHeaders.join('; ')}). ` +
+      `Перевір назви департаментів на сайті (IT / фандрайзинг) і запусти sync знову.`;
   }
 
   const incomingByKey = new Map<string, (typeof people)[0]>();
@@ -308,7 +317,9 @@ export async function syncOfficeStaffFromSheet(
       if (memberTouchesBoard(m, departments)) continue;
 
       const mKey = normalizePersonKey(m.name);
-      if (mKey && incomingByKey.has(mKey)) continue;
+      // Never delete anyone who appears anywhere in the office block of the sheet
+      // (including under unmatched dept headers like IT / fundraising).
+      if (mKey && (incomingByKey.has(mKey) || sheetKeySet.has(mKey))) continue;
 
       await deleteDoc(doc(db, 'team', m.id));
       deleted += 1;
@@ -321,6 +332,7 @@ export async function syncOfficeStaffFromSheet(
     deleted,
     skippedVacancies,
     unmatchedHeaders,
+    deleteSkippedReason,
   };
 }
 
