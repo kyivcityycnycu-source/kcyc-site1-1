@@ -22,8 +22,9 @@ import { ContactSubmission, DocumentItem, Project, Opportunity, TeamMember, Depa
 
 import { ApplicationDetailsModal } from '../components/ApplicationDetailsModal';
 import { AdminFormBuilder } from '../components/AdminFormBuilder';
+import { Modal } from '../components/ui/Modal';
 import { compressImage } from '../lib/imageUtils';
-import { syncOfficeStaffFromSheet } from '../services/staffSync';
+import { syncOfficeStaffFromSheet, type StaffSyncMode } from '../services/staffSync';
 import { getPersonInitials, hasPhoto, type StaffSyncReport } from '../lib/staffSync';
 import { localizePersonName, localizeRole } from '../lib/localizeContent';
 
@@ -143,6 +144,12 @@ export const AdminDashboard: React.FC = () => {
   const [staffSyncReport, setStaffSyncReport] = useState<StaffSyncReport | null>(null);
 
   const [staffSyncError, setStaffSyncError] = useState<string | null>(null);
+
+  const [staffSyncModalOpen, setStaffSyncModalOpen] = useState(false);
+
+  const [staffSyncMode, setStaffSyncMode] = useState<StaffSyncMode>('full');
+
+  const [staffSyncMergeDupes, setStaffSyncMergeDupes] = useState(true);
 
 
 
@@ -1600,18 +1607,24 @@ export const AdminDashboard: React.FC = () => {
 
   // ... (Reused Handlers: Team, Department, Project, Opps, Docs) ...
 
+  const openStaffSyncModal = () => {
+    if (staffSyncing) return;
+    setStaffSyncMode('full');
+    setStaffSyncMergeDupes(true);
+    setStaffSyncModalOpen(true);
+  };
+
   const handleSyncOfficeStaff = async () => {
     if (staffSyncing) return;
-    const ok = window.confirm(
-      'Синхронізувати відділи офісу з Google Таблиці?\n\n• Правління не чіпається\n• Штатка: якщо людина в кількох місцях — ролі/відділи ДОДАЮТЬСЯ, не замінюються\n• Те, що вже на сайті (напр. Відеограф), теж лишається і дописується з таблиці\n• «Керівник структурного підрозділу» прибирається\n• Порядок: керівник → заступник → команда → волонтер\n• Нових без фото; кого немає в таблиці офісу — видалить; дублікати зіллє'
-    );
-    if (!ok) return;
-
+    setStaffSyncModalOpen(false);
     setStaffSyncing(true);
     setStaffSyncError(null);
     setStaffSyncReport(null);
     try {
-      const report = await syncOfficeStaffFromSheet();
+      const report = await syncOfficeStaffFromSheet({
+        mode: staffSyncMode,
+        mergeDuplicates: staffSyncMergeDupes,
+      });
       setStaffSyncReport(report);
     } catch (err: any) {
       setStaffSyncError(err?.message || 'Помилка синхронізації');
@@ -3642,7 +3655,7 @@ export const AdminDashboard: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={handleSyncOfficeStaff}
+                  onClick={openStaffSyncModal}
                   disabled={staffSyncing}
                   className="sm:ml-auto px-4 py-2 rounded-lg font-bold transition-all bg-kmmr-pink text-white hover:bg-opacity-90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-kmmr-pink/20"
                 >
@@ -3651,6 +3664,111 @@ export const AdminDashboard: React.FC = () => {
                 </button>
 
              </div>
+
+             <Modal
+               isOpen={staffSyncModalOpen}
+               onClose={() => !staffSyncing && setStaffSyncModalOpen(false)}
+               size="md"
+             >
+               <div className="p-6 space-y-5 text-left">
+                 <div>
+                   <h3 className="text-xl font-black text-kmmr-blue dark:text-white">
+                     Синхронізація зі штаткою
+                   </h3>
+                   <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                     Таблицю Google лише читаємо. Правління не чіпаємо. Ролі з кількох місць дописуються, не затираються.
+                   </p>
+                 </div>
+
+                 <div className="space-y-3">
+                   <p className="text-xs font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                     Що зробити
+                   </p>
+
+                   {(
+                     [
+                       {
+                         id: 'full' as StaffSyncMode,
+                         title: 'Додати, оновити і видалити',
+                         desc: 'Повний sync: нові з таблиці, оновлення ролей/відділів, видалення кого немає в штатці.',
+                       },
+                       {
+                         id: 'upsert' as StaffSyncMode,
+                         title: 'Лише додати й оновити',
+                         desc: 'Нікого не видаляє. Додає нових і дописує ролі/відділи існуючим.',
+                       },
+                       {
+                         id: 'delete_only' as StaffSyncMode,
+                         title: 'Лише видалити зайвих',
+                         desc: 'Прибирає з сайту тих, кого немає в штатці офісу. Нікого не додає.',
+                       },
+                     ] as const
+                   ).map((opt) => (
+                     <label
+                       key={opt.id}
+                       className={`flex gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                         staffSyncMode === opt.id
+                           ? 'border-kmmr-pink bg-kmmr-pink/5 dark:bg-kmmr-pink/10'
+                           : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/60'
+                       }`}
+                     >
+                       <input
+                         type="radio"
+                         name="staffSyncMode"
+                         className="mt-1 accent-kmmr-pink"
+                         checked={staffSyncMode === opt.id}
+                         onChange={() => setStaffSyncMode(opt.id)}
+                       />
+                       <span>
+                         <span className="block font-bold text-gray-900 dark:text-white text-sm">
+                           {opt.title}
+                         </span>
+                         <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                           {opt.desc}
+                         </span>
+                       </span>
+                     </label>
+                   ))}
+                 </div>
+
+                 <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 cursor-pointer">
+                   <input
+                     type="checkbox"
+                     className="mt-1 accent-kmmr-pink"
+                     checked={staffSyncMergeDupes}
+                     onChange={(e) => setStaffSyncMergeDupes(e.target.checked)}
+                   />
+                   <span>
+                     <span className="block font-bold text-gray-900 dark:text-white text-sm">
+                       Зливати дублікати
+                     </span>
+                     <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                       Одна людина з кількома картками (Кирил / Кирило) → лишити одну (з фото).
+                     </span>
+                   </span>
+                 </label>
+
+                 <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-2">
+                   <button
+                     type="button"
+                     onClick={() => setStaffSyncModalOpen(false)}
+                     disabled={staffSyncing}
+                     className="px-4 py-2.5 rounded-lg font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-50"
+                   >
+                     Скасувати
+                   </button>
+                   <button
+                     type="button"
+                     onClick={handleSyncOfficeStaff}
+                     disabled={staffSyncing}
+                     className="px-4 py-2.5 rounded-lg font-bold text-white bg-kmmr-pink hover:bg-opacity-90 disabled:opacity-50 flex items-center justify-center gap-2"
+                   >
+                     {staffSyncing ? <Loader2 className="animate-spin" size={18} /> : <RefreshCw size={18} />}
+                     Запустити
+                   </button>
+                 </div>
+               </div>
+             </Modal>
 
              {(staffSyncReport || staffSyncError) && (
                <div

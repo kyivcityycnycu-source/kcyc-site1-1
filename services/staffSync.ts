@@ -109,15 +109,56 @@ function splitAndLocalizeRoles(roleUk: string): string {
     .join(', ');
 }
 
+export type StaffSyncMode = 'full' | 'upsert' | 'delete_only';
+
+export type StaffSyncOptions = {
+  /** full = add+update+delete; upsert = add+update only; delete_only = remove missing only */
+  mode?: StaffSyncMode;
+  updateExisting?: boolean;
+  addNew?: boolean;
+  deleteMissing?: boolean;
+  mergeDuplicates?: boolean;
+};
+
+const resolveSyncOptions = (options?: StaffSyncOptions) => {
+  const mode = options?.mode || 'full';
+  if (mode === 'upsert') {
+    return {
+      updateExisting: options?.updateExisting ?? true,
+      addNew: options?.addNew ?? true,
+      deleteMissing: false,
+      mergeDuplicates: options?.mergeDuplicates ?? true,
+    };
+  }
+  if (mode === 'delete_only') {
+    return {
+      updateExisting: false,
+      addNew: false,
+      deleteMissing: true,
+      mergeDuplicates: options?.mergeDuplicates ?? true,
+    };
+  }
+  // full
+  return {
+    updateExisting: options?.updateExisting ?? true,
+    addNew: options?.addNew ?? true,
+    deleteMissing: options?.deleteMissing ?? true,
+    mergeDuplicates: options?.mergeDuplicates ?? true,
+  };
+};
+
 /**
  * Sync office departments from Google Sheet JSON.
  * - Merges roles (keep Відеограф + add Заступник PR)
  * - Merges departments when person appears in several units
  * - Strips «керівник структурного підрозділу»
  * - Hierarchy order: head → deputy → staff → volunteer
- * - Deletes office cards missing from the sheet (+ duplicates)
+ * - Optionally deletes office cards missing from the sheet (+ duplicates)
  */
-export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
+export async function syncOfficeStaffFromSheet(
+  options?: StaffSyncOptions
+): Promise<StaffSyncReport> {
+  const opts = resolveSyncOptions(options);
   const rows = await fetchStaffSheetRows();
   const { team, departments } = await loadTeamAndDepartments();
 
@@ -172,69 +213,69 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
 
       touchedIds.add(officeCard.id);
 
-      // Additive only (штатно-посадовий «і там і там» + те, що вже на сайті):
-      // never replace Відеограф with only Заступник PR — always union.
-      const dupRoles = matches.map((m) => m.role);
-      const nextRole = mergeRoles(
-        person.role, // all roles collected from sheet rows
-        officeCard.role, // keep existing site titles
-        ...dupRoles
-      );
-      const nextDepts = mergeDeptIds(
-        sheetDepts, // all depts from sheet
-        memberDeptIds(officeCard), // keep existing site depts (e.g. SMM)
-        ...matches.map((m) => memberDeptIds(m))
-      );
-      // Primary = highest sheet rank dept when present, else existing
-      const primary = primaryDeptFromRoles(
-        nextRole,
-        sheetDepts.length > 0 ? sheetDepts : nextDepts,
-        officeCard.department || person.departmentId
-      );
-      const rank = Math.min(...nextRole.split(',').map((r) => roleRank(r.trim())), 2);
-      const nextOrderVal = nextOrder(primary, rank);
+      if (opts.updateExisting) {
+        // Additive only (штатно-посадовий «і там і там» + те, що вже на сайті)
+        const dupRoles = matches.map((m) => m.role);
+        const nextRole = mergeRoles(person.role, officeCard.role, ...dupRoles);
+        const nextDepts = mergeDeptIds(
+          sheetDepts,
+          memberDeptIds(officeCard),
+          ...matches.map((m) => memberDeptIds(m))
+        );
+        const primary = primaryDeptFromRoles(
+          nextRole,
+          sheetDepts.length > 0 ? sheetDepts : nextDepts,
+          officeCard.department || person.departmentId
+        );
+        const rank = Math.min(...nextRole.split(',').map((r) => roleRank(r.trim())), 2);
+        const nextOrderVal = nextOrder(primary, rank);
 
-      const cardName = asText(officeCard.name);
-      const fixedNameEn = localizePersonName(cardName, asText(officeCard.nameEn));
-      const fixedRoleEn = localizeMergedRole(nextRole);
-      const nameChanged =
-        !hasPhoto(officeCard) && cardName !== asText(person.name);
+        const cardName = asText(officeCard.name);
+        const fixedNameEn = localizePersonName(cardName, asText(officeCard.nameEn));
+        const fixedRoleEn = localizeMergedRole(nextRole);
+        const nameChanged =
+          !hasPhoto(officeCard) && cardName !== asText(person.name);
 
-      const patch: Record<string, unknown> = {
-        role: nextRole,
-        roleEn: fixedRoleEn,
-        department: primary,
-        departments: nextDepts,
-        order: nextOrderVal,
-      };
-      if (nameChanged) {
-        patch.name = person.name;
-        patch.nameEn = localizePersonName(person.name);
-      } else if (fixedNameEn !== asText(officeCard.nameEn).trim()) {
-        patch.nameEn = fixedNameEn;
+        const patch: Record<string, unknown> = {
+          role: nextRole,
+          roleEn: fixedRoleEn,
+          department: primary,
+          departments: nextDepts,
+          order: nextOrderVal,
+        };
+        if (nameChanged) {
+          patch.name = person.name;
+          patch.nameEn = localizePersonName(person.name);
+        } else if (fixedNameEn !== asText(officeCard.nameEn).trim()) {
+          patch.nameEn = fixedNameEn;
+        }
+
+        const roleChanged = (officeCard.role || '') !== nextRole;
+        const deptChanged =
+          officeCard.department !== primary ||
+          memberDeptIds(officeCard).join(',') !== nextDepts.join(',');
+        const orderChanged = (officeCard.order ?? -1) !== nextOrderVal;
+
+        if (roleChanged || deptChanged || orderChanged || nameChanged || patch.nameEn) {
+          await updateDoc(doc(db, 'team', officeCard.id), patch);
+          updated += 1;
+        }
       }
 
-      const roleChanged = (officeCard.role || '') !== nextRole;
-      const deptChanged =
-        officeCard.department !== primary ||
-        memberDeptIds(officeCard).join(',') !== nextDepts.join(',');
-      const orderChanged = (officeCard.order ?? -1) !== nextOrderVal;
-
-      if (roleChanged || deptChanged || orderChanged || nameChanged || patch.nameEn) {
-        await updateDoc(doc(db, 'team', officeCard.id), patch);
-        updated += 1;
-      }
-
-      for (const dup of matches) {
-        if (dup.id === officeCard.id) continue;
-        if (memberTouchesBoard(dup, departments)) continue;
-        if (!isOfficeOnlyMember(dup, departments)) continue;
-        await deleteDoc(doc(db, 'team', dup.id));
-        touchedIds.add(dup.id);
-        deleted += 1;
+      if (opts.mergeDuplicates) {
+        for (const dup of matches) {
+          if (dup.id === officeCard.id) continue;
+          if (memberTouchesBoard(dup, departments)) continue;
+          if (!isOfficeOnlyMember(dup, departments)) continue;
+          await deleteDoc(doc(db, 'team', dup.id));
+          touchedIds.add(dup.id);
+          deleted += 1;
+        }
       }
       continue;
     }
+
+    if (!opts.addNew) continue;
 
     const primary = person.departmentId;
     const depts = sheetDepts.length ? sheetDepts : [primary];
@@ -260,16 +301,18 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
     added += 1;
   }
 
-  for (const m of team) {
-    if (touchedIds.has(m.id)) continue;
-    if (!isOfficeOnlyMember(m, departments)) continue;
-    if (memberTouchesBoard(m, departments)) continue;
+  if (opts.deleteMissing) {
+    for (const m of team) {
+      if (touchedIds.has(m.id)) continue;
+      if (!isOfficeOnlyMember(m, departments)) continue;
+      if (memberTouchesBoard(m, departments)) continue;
 
-    const mKey = normalizePersonKey(m.name);
-    if (mKey && incomingByKey.has(mKey)) continue;
+      const mKey = normalizePersonKey(m.name);
+      if (mKey && incomingByKey.has(mKey)) continue;
 
-    await deleteDoc(doc(db, 'team', m.id));
-    deleted += 1;
+      await deleteDoc(doc(db, 'team', m.id));
+      deleted += 1;
+    }
   }
 
   return {
