@@ -25,7 +25,7 @@ import { AdminFormBuilder } from '../components/AdminFormBuilder';
 import { compressImage } from '../lib/imageUtils';
 import { syncOfficeStaffFromSheet } from '../services/staffSync';
 import { getPersonInitials, hasPhoto, type StaffSyncReport } from '../lib/staffSync';
-import { hasCyrillic, transliterateUkToLat } from '../lib/transliterate';
+import { localizePersonName, localizeRole } from '../lib/localizeContent';
 
 // We will dynamically import xlsx when needed to avoid window.fetch overwrite error
 
@@ -1669,10 +1669,10 @@ export const AdminDashboard: React.FC = () => {
 
         name: newTeamMember.name || '',
 
-        nameEn:
-          newTeamMember.nameEn && !hasCyrillic(newTeamMember.nameEn)
-            ? newTeamMember.nameEn
-            : transliterateUkToLat(newTeamMember.nameEn || newTeamMember.name || ''),
+        nameEn: localizePersonName(
+          newTeamMember.name || '',
+          newTeamMember.nameEn
+        ),
 
         department: primaryDept,
 
@@ -1680,14 +1680,12 @@ export const AdminDashboard: React.FC = () => {
 
         role: newTeamMember.role || '',
 
-        roleEn:
-          newTeamMember.roleEn && !hasCyrillic(newTeamMember.roleEn)
-            ? newTeamMember.roleEn
-            : transliterateUkToLat(newTeamMember.roleEn || newTeamMember.role || ''),
+        roleEn: localizeRole(newTeamMember.role || '', newTeamMember.roleEn),
 
         bio: newTeamMember.bio || '',
 
-        bioEn: newTeamMember.bioEn || newTeamMember.bio || '',
+        // Don't copy Ukrainian bio into bioEn
+        bioEn: newTeamMember.bioEn || '',
 
         email: newTeamMember.email || '',
 

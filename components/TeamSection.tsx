@@ -12,7 +12,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { TeamSkeletonGrid } from './ui/SectionSkeleton';
 import { TeamAvatar } from './ui/TeamAvatar';
 import { hasPhoto } from '../lib/staffSync';
-import { preferLatinName } from '../lib/transliterate';
+import {
+  localizeDeptName,
+  localizeFreeText,
+  localizeFreeTextList,
+  localizePersonName,
+  localizeRole,
+} from '../lib/localizeContent';
 
 interface TeamSectionProps {
   onlyModal?: boolean;
@@ -113,16 +119,24 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
     });
   };
 
-  // Helper to get localized text (EN names via translit — avoids «Кукло»→«doll» leftovers)
+  // UK as-is; EN = translate titles/depts, transliterate names, hide untranslated bios
   const getMemberName = (m: TeamMember) =>
-    language === 'uk' ? m.name : preferLatinName(m.name, m.nameEn);
+    language === 'uk' ? m.name : localizePersonName(m.name, m.nameEn);
   const getMemberRole = (m: TeamMember) =>
-    language === 'uk' ? m.role : preferLatinName(m.role, m.roleEn);
-  const getMemberBio = (m: TeamMember) => language === 'uk' ? m.bio : (m.bioEn || m.bio);
-  const getMemberDetails = (m: TeamMember) => language === 'uk' ? m.details : (m.detailsEn || m.details);
+    language === 'uk' ? m.role : localizeRole(m.role, m.roleEn);
+  const getMemberBio = (m: TeamMember) =>
+    language === 'uk' ? m.bio : localizeFreeText(m.bio, m.bioEn);
+  const getMemberDetails = (m: TeamMember) =>
+    language === 'uk'
+      ? m.details
+      : localizeFreeTextList(m.details, m.detailsEn);
 
-  const getDeptName = (d: Department) => language === 'uk' ? d.name : (d.nameEn || d.name);
-  const getDeptDesc = (d: Department) => language === 'uk' ? d.description : (d.descriptionEn || d.description);
+  const getDeptName = (d: Department) =>
+    language === 'uk' ? d.name : localizeDeptName(d.name, d.nameEn);
+  const getDeptDesc = (d: Department) =>
+    language === 'uk'
+      ? d.description
+      : localizeFreeText(d.description || '', d.descriptionEn);
 
   const handleCopyEmail = (email: string, e: React.MouseEvent) => {
     e.preventDefault();
@@ -174,17 +188,23 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
               </div>
               
               <div className="space-y-3.5 mb-5 overflow-y-auto landscape:overflow-y-visible landscape:flex-none lg:overflow-y-visible lg:flex-none flex-1 pr-1">
-                 <p className="text-gray-600 dark:text-gray-300 italic text-sm sm:text-base lg:text-lg xl:text-xl xl:leading-relaxed">"{getMemberBio(selectedMember)}"</p>
-                 <div className="h-px bg-gray-100 dark:bg-gray-700 w-full my-3"></div>
-                 <h5 className="font-bold text-kmmr-blue dark:text-gray-200 uppercase text-[10px] sm:text-xs lg:text-sm xl:text-base">{t('team.modal.role')}</h5>
-                 <ul className="space-y-1.5">
-                   {getMemberDetails(selectedMember)?.map((detail, idx) => (
-                     <li key={idx} className="flex items-start gap-2 text-gray-600 dark:text-gray-400 text-xs sm:text-sm lg:text-base xl:text-lg">
-                       <span className="mt-1.5 lg:mt-2.5 w-1.5 lg:w-2 h-1.5 lg:h-2 rounded-full bg-kmmr-pink shrink-0"></span>
-                       <span>{detail}</span>
-                     </li>
-                   ))}
-                 </ul>
+                 {getMemberBio(selectedMember) ? (
+                   <p className="text-gray-600 dark:text-gray-300 italic text-sm sm:text-base lg:text-lg xl:text-xl xl:leading-relaxed">"{getMemberBio(selectedMember)}"</p>
+                 ) : null}
+                 {(getMemberDetails(selectedMember)?.length ?? 0) > 0 && (
+                   <>
+                     <div className="h-px bg-gray-100 dark:bg-gray-700 w-full my-3"></div>
+                     <h5 className="font-bold text-kmmr-blue dark:text-gray-200 uppercase text-[10px] sm:text-xs lg:text-sm xl:text-base">{t('team.modal.role')}</h5>
+                     <ul className="space-y-1.5">
+                       {getMemberDetails(selectedMember)?.map((detail, idx) => (
+                         <li key={idx} className="flex items-start gap-2 text-gray-600 dark:text-gray-400 text-xs sm:text-sm lg:text-base xl:text-lg">
+                           <span className="mt-1.5 lg:mt-2.5 w-1.5 lg:w-2 h-1.5 lg:h-2 rounded-full bg-kmmr-pink shrink-0"></span>
+                           <span>{detail}</span>
+                         </li>
+                       ))}
+                     </ul>
+                   </>
+                 )}
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-4 border-t border-gray-100 dark:border-gray-700 mt-auto shrink-0">
@@ -360,17 +380,23 @@ export const TeamSection: React.FC<TeamSectionProps> = ({ onlyModal = false }) =
               </div>
               
               <div className="space-y-3.5 mb-5 overflow-y-auto landscape:overflow-y-visible landscape:flex-none lg:overflow-y-visible lg:flex-none flex-1 pr-1">
-                 <p className="text-gray-600 dark:text-gray-300 italic text-sm sm:text-base lg:text-lg xl:text-xl xl:leading-relaxed">"{getMemberBio(selectedMember)}"</p>
-                 <div className="h-px bg-gray-100 dark:bg-gray-700 w-full my-3"></div>
-                 <h5 className="font-bold text-kmmr-blue dark:text-gray-200 uppercase text-[10px] sm:text-xs lg:text-sm xl:text-base">{t('team.modal.role')}</h5>
-                 <ul className="space-y-1.5">
-                   {getMemberDetails(selectedMember)?.map((detail, idx) => (
-                     <li key={idx} className="flex items-start gap-2 text-gray-600 dark:text-gray-400 text-xs sm:text-sm lg:text-base xl:text-lg">
-                       <span className="mt-1.5 lg:mt-2.5 w-1.5 lg:w-2 h-1.5 lg:h-2 rounded-full bg-kmmr-pink shrink-0"></span>
-                       <span>{detail}</span>
-                     </li>
-                   ))}
-                 </ul>
+                 {getMemberBio(selectedMember) ? (
+                   <p className="text-gray-600 dark:text-gray-300 italic text-sm sm:text-base lg:text-lg xl:text-xl xl:leading-relaxed">"{getMemberBio(selectedMember)}"</p>
+                 ) : null}
+                 {(getMemberDetails(selectedMember)?.length ?? 0) > 0 && (
+                   <>
+                     <div className="h-px bg-gray-100 dark:bg-gray-700 w-full my-3"></div>
+                     <h5 className="font-bold text-kmmr-blue dark:text-gray-200 uppercase text-[10px] sm:text-xs lg:text-sm xl:text-base">{t('team.modal.role')}</h5>
+                     <ul className="space-y-1.5">
+                       {getMemberDetails(selectedMember)?.map((detail, idx) => (
+                         <li key={idx} className="flex items-start gap-2 text-gray-600 dark:text-gray-400 text-xs sm:text-sm lg:text-base xl:text-lg">
+                           <span className="mt-1.5 lg:mt-2.5 w-1.5 lg:w-2 h-1.5 lg:h-2 rounded-full bg-kmmr-pink shrink-0"></span>
+                           <span>{detail}</span>
+                         </li>
+                       ))}
+                     </ul>
+                   </>
+                 )}
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-4 border-t border-gray-100 dark:border-gray-700 mt-auto shrink-0">

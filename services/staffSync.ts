@@ -17,7 +17,7 @@ import {
   normalizePersonKey,
   parseStaffSheetRows,
 } from '../lib/staffSync';
-import { preferLatinName, transliterateUkToLat } from '../lib/transliterate';
+import { localizePersonName, localizeRole } from '../lib/localizeContent';
 
 /** Env first; hardcoded fallback keeps Cloudflare build working if var not set. (force CF rebuild) */
 const DEFAULT_STAFF_SYNC_URL =
@@ -139,10 +139,10 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       const deptChanged =
         officeCard.department !== person.departmentId ||
         prevDepts.join(',') !== nextDepts.join(',');
-      // Fix EN: empty, Cyrillic copy, or machine-translation («Кукло»→«doll»)
-      const fixedNameEn = preferLatinName(officeCard.name, officeCard.nameEn);
+      // Fix EN: names via translit, roles via translation (not «Holova KMMR»)
+      const fixedNameEn = localizePersonName(officeCard.name, officeCard.nameEn);
       const roleForEn = roleChanged ? person.role : officeCard.role || person.role;
-      const fixedRoleEn = preferLatinName(roleForEn, officeCard.roleEn);
+      const fixedRoleEn = localizeRole(roleForEn, undefined); // always derive from UA role
       const nameEnBroken = fixedNameEn !== (officeCard.nameEn || '').trim();
       const roleEnBroken = fixedRoleEn !== (officeCard.roleEn || '').trim();
 
@@ -165,9 +165,9 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
     const deptMembers = team.filter((m) => m.department === person.departmentId);
     await addDoc(collection(db, 'team'), {
       name: person.name,
-      nameEn: transliterateUkToLat(person.name),
+      nameEn: localizePersonName(person.name),
       role: person.role,
-      roleEn: transliterateUkToLat(person.role),
+      roleEn: localizeRole(person.role),
       department: person.departmentId,
       departments: [person.departmentId],
       bio: '',
