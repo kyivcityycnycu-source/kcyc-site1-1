@@ -77,9 +77,18 @@ export function formatStaffName(fullName: string): string {
   return parts[0] || '';
 }
 
+/** Coerce unknown Firestore / sheet values to a safe string. */
+export function asText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(asText).filter(Boolean).join(', ');
+  return '';
+}
+
 /** Drop sheet noise like «(керівник структурного підрозділу)». */
-export function cleanStaffRole(role: string): string {
-  return (role || '')
+export function cleanStaffRole(role: unknown): string {
+  return asText(role)
     .replace(/\(\s*керівни[кц]я?\s+структурного\s+підрозділу\s*\)/gi, '')
     .replace(/\(\s*керівник\s+структурного\s+підрозділу\s*\)/gi, '')
     .replace(/\([^)]*структурн[^)]*підрозділ[^)]*\)/gi, '')
@@ -92,7 +101,7 @@ export function cleanStaffRole(role: string): string {
  * Hierarchy inside a department (left → right):
  * 0 head → 1 deputy → 2 staff → 3 volunteer
  */
-export function roleRank(role: string): number {
+export function roleRank(role: unknown): number {
   const r = cleanStaffRole(role).toLowerCase();
   if (!r) return 2;
   if (/волонтер|volunteer/.test(r)) return 3;
@@ -105,7 +114,7 @@ export function roleRank(role: string): number {
   return 2;
 }
 
-export function splitRoles(role: string): string[] {
+export function splitRoles(role: unknown): string[] {
   return cleanStaffRole(role)
     .split(',')
     .map((s) => s.trim())
@@ -113,7 +122,7 @@ export function splitRoles(role: string): string[] {
 }
 
 /** Merge titles without duplicates; sort by hierarchy. */
-export function mergeRoles(...parts: string[]): string {
+export function mergeRoles(...parts: unknown[]): string {
   const items: string[] = [];
   for (const part of parts) {
     for (const bit of splitRoles(part)) {
@@ -357,8 +366,15 @@ export function isOfficeOnlyMember(
   return ids.every((id) => officeIds.has(id));
 }
 
-export function hasPhoto(image?: string): boolean {
-  const v = (image || '').trim();
+/** Accepts image URL string or a team member-like object with `image`. */
+export function hasPhoto(imageOrMember?: string | { image?: string } | null): boolean {
+  const raw =
+    typeof imageOrMember === 'string'
+      ? imageOrMember
+      : imageOrMember && typeof imageOrMember === 'object'
+        ? imageOrMember.image
+        : '';
+  const v = String(raw ?? '').trim();
   if (!v) return false;
   if (/placehold\.co/i.test(v)) return false;
   return true;

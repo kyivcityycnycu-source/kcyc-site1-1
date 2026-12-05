@@ -11,6 +11,7 @@ import { Department, TeamMember } from '../types';
 import {
   StaffSheetRow,
   StaffSyncReport,
+  asText,
   cleanStaffRole,
   hasPhoto,
   isBoardDepartment,
@@ -193,10 +194,11 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       const rank = Math.min(...nextRole.split(',').map((r) => roleRank(r.trim())), 2);
       const nextOrderVal = nextOrder(primary, rank);
 
-      const fixedNameEn = localizePersonName(officeCard.name, officeCard.nameEn);
+      const cardName = asText(officeCard.name);
+      const fixedNameEn = localizePersonName(cardName, asText(officeCard.nameEn));
       const fixedRoleEn = localizeMergedRole(nextRole);
       const nameChanged =
-        !hasPhoto(officeCard) && officeCard.name.trim() !== person.name.trim();
+        !hasPhoto(officeCard) && cardName !== asText(person.name);
 
       const patch: Record<string, unknown> = {
         role: nextRole,
@@ -208,7 +210,7 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
       if (nameChanged) {
         patch.name = person.name;
         patch.nameEn = localizePersonName(person.name);
-      } else if (fixedNameEn !== (officeCard.nameEn || '').trim()) {
+      } else if (fixedNameEn !== asText(officeCard.nameEn).trim()) {
         patch.nameEn = fixedNameEn;
       }
 

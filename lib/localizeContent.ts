@@ -134,14 +134,22 @@ function applyPhraseMap(text: string): string {
     .trim();
 }
 
+function textOf(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join(', ');
+  return '';
+}
+
 /** Titles/roles: real EN translation when possible (not letter-by-letter). */
 export function localizeRole(roleUk: string, roleEn?: string): string {
-  const uk = (roleUk || '')
+  const uk = textOf(roleUk)
     .replace(/\(\s*керівни[кц]я?\s+структурного\s+підрозділу\s*\)/gi, '')
     .replace(/\([^)]*структурн[^)]*підрозділ[^)]*\)/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  const en = (roleEn || '').trim();
+  const en = textOf(roleEn).trim();
   // Ignore EN that still contains the structural-unit noise or Cyrillic
   if (en && !hasCyrillic(en) && !/structural|структурн/i.test(en)) return en;
   if (!uk) return en;
