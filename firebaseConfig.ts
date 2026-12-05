@@ -3,21 +3,29 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 
+/** Env first; hardcoded fallbacks keep Cloudflare build working if vars not set yet. */
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+  apiKey:
+    import.meta.env.VITE_FIREBASE_API_KEY ||
+    "AIzaSyBj0ID56YOMTEhvcTD1tdieDqSqjwqfw1w",
+  authDomain:
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    "kcyc-site-b9544.firebaseapp.com",
+  projectId:
+    import.meta.env.VITE_FIREBASE_PROJECT_ID || "kcyc-site-b9544",
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    "kcyc-site-b9544.firebasestorage.app",
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "146472099125",
+  appId:
+    import.meta.env.VITE_FIREBASE_APP_ID ||
+    "1:146472099125:web:d29ca8e5975595b642407c",
+  measurementId:
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
+    import.meta.env.VITE_GA_MEASUREMENT_ID ||
+    "G-0Q3R03CYK3",
 };
-
-if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
-  console.warn(
-    "[Firebase] Missing VITE_FIREBASE_* env vars. Copy .env.example to .env and fill in values."
-  );
-}
 
 const app = initializeApp(firebaseConfig);
 

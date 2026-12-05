@@ -2,7 +2,10 @@ import ReactGA from "react-ga4";
 import { hasAnalyticsConsent } from "../lib/cookieConsent";
 
 /** Single GA4 property for the public site (confirm with digital team if unsure). */
-const MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined;
+const MEASUREMENT_ID =
+  (import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined) ||
+  (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined) ||
+  "G-0Q3R03CYK3";
 
 let initialized = false;
 
