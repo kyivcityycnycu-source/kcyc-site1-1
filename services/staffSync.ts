@@ -171,15 +171,25 @@ export async function syncOfficeStaffFromSheet(): Promise<StaffSyncReport> {
 
       touchedIds.add(officeCard.id);
 
-      // Merge roles from sheet + existing card + duplicates being removed
+      // Additive only (штатно-посадовий «і там і там» + те, що вже на сайті):
+      // never replace Відеограф with only Заступник PR — always union.
       const dupRoles = matches.map((m) => m.role);
-      const nextRole = mergeRoles(person.role, officeCard.role, ...dupRoles);
+      const nextRole = mergeRoles(
+        person.role, // all roles collected from sheet rows
+        officeCard.role, // keep existing site titles
+        ...dupRoles
+      );
       const nextDepts = mergeDeptIds(
-        sheetDepts,
-        memberDeptIds(officeCard),
+        sheetDepts, // all depts from sheet
+        memberDeptIds(officeCard), // keep existing site depts (e.g. SMM)
         ...matches.map((m) => memberDeptIds(m))
       );
-      const primary = primaryDeptFromRoles(nextRole, sheetDepts.length ? sheetDepts : nextDepts, person.departmentId);
+      // Primary = highest sheet rank dept when present, else existing
+      const primary = primaryDeptFromRoles(
+        nextRole,
+        sheetDepts.length > 0 ? sheetDepts : nextDepts,
+        officeCard.department || person.departmentId
+      );
       const rank = Math.min(...nextRole.split(',').map((r) => roleRank(r.trim())), 2);
       const nextOrderVal = nextOrder(primary, rank);
 
