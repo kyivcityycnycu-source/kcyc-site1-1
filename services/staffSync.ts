@@ -19,7 +19,7 @@ import {
 } from '../lib/staffSync';
 import { hasCyrillic, transliterateUkToLat } from '../lib/transliterate';
 
-/** Env first; hardcoded fallback keeps Cloudflare build working if var not set. */
+/** Env first; hardcoded fallback keeps Cloudflare build working if var not set. (force CF rebuild) */
 const DEFAULT_STAFF_SYNC_URL =
   'https://script.google.com/macros/s/AKfycbzl1Hh9Cx7dFril9UHOJtLZFN2NW1aUfcrkQ5CCtvW92Ka3JYAh7w1nJiQF_K-119jQtw/exec';
 
