@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 
-import { ContactSubmission, DocumentItem, Project, Opportunity, TeamMember, Department, PartnerItem, PartnerType, DonationRequisite } from '../types';
+import { ContactSubmission, DocumentItem, Project, Opportunity, TeamMember, Department, PartnerItem, PartnerType, DonationRequisite, SiteSettings } from '../types';
 
 import { ApplicationDetailsModal } from '../components/ApplicationDetailsModal';
 import { AdminFormBuilder } from '../components/AdminFormBuilder';
@@ -27,6 +27,8 @@ import { compressImage } from '../lib/imageUtils';
 import { syncOfficeStaffFromSheet, type StaffSyncMode } from '../services/staffSync';
 import { getPersonInitials, hasPhoto, type StaffSyncReport } from '../lib/staffSync';
 import { localizePersonName, localizeRole } from '../lib/localizeContent';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import { DEFAULT_SITE_SETTINGS, mergeSiteSettings } from '../lib/siteSettingsDefaults';
 
 // We will dynamically import xlsx when needed to avoid window.fetch overwrite error
 
@@ -41,7 +43,11 @@ export const AdminDashboard: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { language } = useLanguage();
 
-  const [activeTab, setActiveTab] = useState<'submissions' | 'projects' | 'docs' | 'opportunities' | 'team' | 'partners' | 'donations'>('submissions');
+  const [activeTab, setActiveTab] = useState<'submissions' | 'projects' | 'docs' | 'opportunities' | 'team' | 'partners' | 'donations' | 'settings'>('submissions');
+  const { settings: liveSiteSettings, saveSettings } = useSiteSettings();
+  const [siteSettingsDraft, setSiteSettingsDraft] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [siteSettingsSaving, setSiteSettingsSaving] = useState(false);
+  const [siteSettingsMsg, setSiteSettingsMsg] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
 
@@ -443,6 +449,73 @@ export const AdminDashboard: React.FC = () => {
 
     setIsSidebarOpen(false); // Close sidebar on mobile after click
 
+  };
+
+  useEffect(() => {
+    setSiteSettingsDraft(mergeSiteSettings(liveSiteSettings));
+  }, [liveSiteSettings]);
+
+  const updateSiteContacts = (patch: Partial<SiteSettings['contacts']>) => {
+    setSiteSettingsDraft((prev) => ({
+      ...prev,
+      contacts: { ...prev.contacts, ...patch },
+    }));
+    setSiteSettingsMsg(null);
+  };
+
+  const updateSiteSocial = (patch: Partial<SiteSettings['social']>) => {
+    setSiteSettingsDraft((prev) => ({
+      ...prev,
+      social: { ...prev.social, ...patch },
+    }));
+    setSiteSettingsMsg(null);
+  };
+
+  const updateSiteLinks = (patch: Partial<SiteSettings['links']>) => {
+    setSiteSettingsDraft((prev) => ({
+      ...prev,
+      links: { ...prev.links, ...patch },
+    }));
+    setSiteSettingsMsg(null);
+  };
+
+  const updateSiteStats = (patch: Partial<SiteSettings['stats']>) => {
+    setSiteSettingsDraft((prev) => ({
+      ...prev,
+      stats: { ...prev.stats, ...patch },
+    }));
+    setSiteSettingsMsg(null);
+  };
+
+  const handleSaveSiteSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSiteSettingsSaving(true);
+    setSiteSettingsMsg(null);
+    try {
+      const phoneTel =
+        siteSettingsDraft.contacts.phoneTel?.trim() ||
+        siteSettingsDraft.contacts.phoneDisplay.replace(/[^\d+]/g, '');
+      const payload = mergeSiteSettings({
+        ...siteSettingsDraft,
+        contacts: { ...siteSettingsDraft.contacts, phoneTel },
+        stats: {
+          ...siteSettingsDraft.stats,
+          projects: Number(siteSettingsDraft.stats.projects) || 0,
+          organizations: Number(siteSettingsDraft.stats.organizations) || 0,
+          partners: Number(siteSettingsDraft.stats.partners) || 0,
+          initiatives: Number(siteSettingsDraft.stats.initiatives) || 0,
+          suffix: siteSettingsDraft.stats.suffix || '+',
+        },
+      });
+      await saveSettings(payload);
+      setSiteSettingsDraft(payload);
+      setSiteSettingsMsg('Збережено. Зміни вже на сайті.');
+    } catch (error) {
+      handleFirebaseError(error, 'збереження налаштувань сайту');
+      setSiteSettingsMsg('Помилка збереження. Перевірте права доступу до Firestore.');
+    } finally {
+      setSiteSettingsSaving(false);
+    }
   };
 
 
@@ -2176,6 +2249,14 @@ export const AdminDashboard: React.FC = () => {
 
           </button>
 
+          <button onClick={() => handleNavClick('settings')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'settings' ? 'bg-kmmr-pink text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300'}`}>
+
+            <Settings size={20} />
+
+            <span className="font-medium">Налаштування</span>
+
+          </button>
+
         </nav>
 
 
@@ -2257,6 +2338,8 @@ export const AdminDashboard: React.FC = () => {
             {activeTab === 'partners' && 'Керування Партнерами'}
 
             {activeTab === 'donations' && 'Підтримка Діяльності'}
+
+            {activeTab === 'settings' && 'Налаштування сайту'}
 
           </h2>
 
@@ -5056,6 +5139,221 @@ export const AdminDashboard: React.FC = () => {
                </div>
              </div>
           </div>
+        )}
+
+        {activeTab === 'settings' && (
+          <form onSubmit={handleSaveSiteSettings} className="space-y-6 animate-fade-in-up max-w-4xl">
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+              <h3 className="text-xl font-bold text-kmmr-blue dark:text-white flex items-center gap-2">
+                <Mail size={22} /> Контакти (футер)
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Адреса (UK)</span>
+                  <input
+                    type="text"
+                    value={siteSettingsDraft.contacts.addressUk}
+                    onChange={(e) => updateSiteContacts({ addressUk: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Адреса (EN)</span>
+                  <input
+                    type="text"
+                    value={siteSettingsDraft.contacts.addressEn}
+                    onChange={(e) => updateSiteContacts({ addressEn: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1 md:col-span-2">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Посилання на Google Maps</span>
+                  <input
+                    type="url"
+                    value={siteSettingsDraft.contacts.addressMapsUrl}
+                    onChange={(e) => updateSiteContacts({ addressMapsUrl: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Email</span>
+                  <input
+                    type="email"
+                    value={siteSettingsDraft.contacts.email}
+                    onChange={(e) => updateSiteContacts({ email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                    required
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Телефон (як на сайті)</span>
+                  <input
+                    type="text"
+                    value={siteSettingsDraft.contacts.phoneDisplay}
+                    onChange={(e) => {
+                      const phoneDisplay = e.target.value;
+                      updateSiteContacts({
+                        phoneDisplay,
+                        phoneTel: phoneDisplay.replace(/[^\d+]/g, ''),
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                    placeholder="+38 (099) 456-87-64"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+              <h3 className="text-xl font-bold text-kmmr-blue dark:text-white flex items-center gap-2">
+                <Instagram size={22} /> Соцмережі
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(
+                  [
+                    ['instagram', 'Instagram'],
+                    ['facebook', 'Facebook'],
+                    ['telegram', 'Telegram'],
+                    ['linkedin', 'LinkedIn'],
+                    ['youtube', 'YouTube'],
+                    ['nycUkraine', 'NYC Ukraine'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label key={key} className="block space-y-1">
+                    <span className="text-sm font-medium text-gray-600 dark:text-gray-300">{label}</span>
+                    <input
+                      type="url"
+                      value={siteSettingsDraft.social[key]}
+                      onChange={(e) => updateSiteSocial({ [key]: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+              <h3 className="text-xl font-bold text-kmmr-blue dark:text-white flex items-center gap-2">
+                <LinkIcon size={22} /> Посилання (меморандум, форми)
+              </h3>
+              <div className="space-y-4">
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Меморандум</span>
+                  <input
+                    type="url"
+                    value={siteSettingsDraft.links.memorandum}
+                    onChange={(e) => updateSiteLinks({ memorandum: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Хронологія / документ для організацій</span>
+                  <input
+                    type="url"
+                    value={siteSettingsDraft.links.chronologyDoc}
+                    onChange={(e) => updateSiteLinks({ chronologyDoc: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Форма приєднання учасника</span>
+                  <input
+                    type="url"
+                    value={siteSettingsDraft.links.participantJoinForm}
+                    onChange={(e) => updateSiteLinks({ participantJoinForm: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-4">
+              <h3 className="text-xl font-bold text-kmmr-blue dark:text-white flex items-center gap-2">
+                <Settings size={22} /> Цифри на банері
+              </h3>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                На сайті показується число + суфікс (наприклад 100+ проєктів).
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Проєкти</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={siteSettingsDraft.stats.projects}
+                    onChange={(e) => updateSiteStats({ projects: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Організації</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={siteSettingsDraft.stats.organizations}
+                    onChange={(e) => updateSiteStats({ organizations: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Партнери</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={siteSettingsDraft.stats.partners}
+                    onChange={(e) => updateSiteStats({ partners: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Ініціативи</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={siteSettingsDraft.stats.initiatives}
+                    onChange={(e) => updateSiteStats({ initiatives: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-300">Суфікс</span>
+                  <input
+                    type="text"
+                    value={siteSettingsDraft.stats.suffix}
+                    onChange={(e) => updateSiteStats({ suffix: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
+                    placeholder="+"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="submit"
+                disabled={siteSettingsSaving}
+                className="inline-flex items-center gap-2 bg-kmmr-blue text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-900 transition-colors disabled:opacity-60"
+              >
+                {siteSettingsSaving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
+                Зберегти налаштування
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSiteSettingsDraft(mergeSiteSettings(liveSiteSettings));
+                  setSiteSettingsMsg(null);
+                }}
+                className="px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+              >
+                Скинути зміни
+              </button>
+              {siteSettingsMsg && (
+                <span className={`text-sm font-medium ${siteSettingsMsg.startsWith('Помилка') ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>
+                  {siteSettingsMsg}
+                </span>
+              )}
+            </div>
+          </form>
         )}
 
       </main>

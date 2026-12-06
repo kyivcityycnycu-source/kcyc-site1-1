@@ -4,17 +4,18 @@ import { useNavigate } from 'react-router-dom';
 import { OptimizedImage } from './ui/OptimizedImage';
 import { useLanguage } from '../context/LanguageContext';
 import { trackCtaClick } from '../services/analytics';
-import { PARTICIPANT_JOIN_FORM_URL } from '../constants';
 import { openExternal } from '../lib/openExternal';
 import { ui } from '../lib/uiClasses';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export const HeroSection: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { settings } = useSiteSettings();
 
   const handleJoinClick = () => {
     trackCtaClick('join', 'hero');
-    openExternal(PARTICIPANT_JOIN_FORM_URL);
+    openExternal(settings.links.participantJoinForm);
   };
 
   const handleSupportClick = () => {

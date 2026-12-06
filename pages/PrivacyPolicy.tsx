@@ -3,10 +3,14 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { SEO } from '../components/SEO';
 import { setCookieConsent, getCookieConsent } from '../lib/cookieConsent';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export const PrivacyPolicy: React.FC = () => {
   const { language } = useLanguage();
+  const { settings } = useSiteSettings();
   const uk = language === 'uk';
+  const address = uk ? settings.contacts.addressUk : settings.contacts.addressEn;
+  const email = settings.contacts.email;
 
   const resetCookies = () => {
     localStorage.removeItem('kmmr_cookie_consent');
@@ -44,10 +48,10 @@ export const PrivacyPolicy: React.FC = () => {
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">1. Хто ми</h2>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
               Київська Міська Молодіжна Рада (КММР) — громадська організація. Контакти:{' '}
-              <a className="text-kmmr-pink" href="mailto:kyiv.city.yc.nycu@gmail.com">
-                kyiv.city.yc.nycu@gmail.com
+              <a className="text-kmmr-pink" href={`mailto:${email}`}>
+                {email}
               </a>
-              , м. Київ, вул. Хрещатик, 36. Сайт: kmmr.org.
+              , {address}. Сайт: kmmr.org.
             </p>
 
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">2. Які дані збираємо</h2>
@@ -111,10 +115,10 @@ export const PrivacyPolicy: React.FC = () => {
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">1. Who we are</h2>
             <p className="text-gray-700 dark:text-gray-300 leading-relaxed mb-4">
               Kyiv City Youth Council (KCYC / KMMR) is a civil society organisation. Contact:{' '}
-              <a className="text-kmmr-pink" href="mailto:kyiv.city.yc.nycu@gmail.com">
-                kyiv.city.yc.nycu@gmail.com
+              <a className="text-kmmr-pink" href={`mailto:${email}`}>
+                {email}
               </a>
-              , 36 Khreshchatyk St., Kyiv. Website: kmmr.org.
+              , {address}. Website: kmmr.org.
             </p>
 
             <h2 className="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">2. What we collect</h2>

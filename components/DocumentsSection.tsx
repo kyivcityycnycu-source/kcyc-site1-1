@@ -7,9 +7,12 @@ import { db } from '../firebaseConfig';
 import { DocumentItem } from '../types';
 import { EmptyState } from './ui/SectionSkeleton';
 import { formatDisplayDate } from '../lib/dateDisplay';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import { gmailComposeUrl } from '../lib/siteSettingsDefaults';
 
 export const DocumentsSection: React.FC = () => {
   const { language, t } = useLanguage();
+  const { settings } = useSiteSettings();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
@@ -129,7 +132,7 @@ export const DocumentsSection: React.FC = () => {
                 <h4 className="font-bold text-kmmr-blue dark:text-white mb-1">{t('documents.other')}</h4>
                 <p className="text-sm text-gray-600 dark:text-gray-400">{t('documents.otherDesc')}</p>
              </div>
-             <a href="https://mail.google.com/mail/u/0/?fs=1&to=kyiv.city.yc.nycu@gmail.com&tf=cm" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-5 py-2 bg-kmmr-blue dark:bg-blue-400 text-white rounded-lg font-bold text-sm hover:bg-opacity-90 transition-all">
+             <a href={gmailComposeUrl(settings.contacts.email)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-5 py-2 bg-kmmr-blue dark:bg-blue-400 text-white rounded-lg font-bold text-sm hover:bg-opacity-90 transition-all">
                {t('documents.request')} <ChevronRight size={16} />
              </a>
           </div>

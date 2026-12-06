@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Youtube, Mail, MapPin, Phone, Heart, Loader2, Check, Linkedin } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import { DonationModal } from './DonationModal';
 import { Logo } from './Logo';
 import { subscribeToNewsletter, isFormSpamError } from '../services/api';
@@ -9,6 +10,7 @@ import { HoneypotField } from './ui/HoneypotField';
 import { FIELD_MAX, isValidEmail, sanitizeFormValue } from '../lib/validation';
 import { ui } from '../lib/uiClasses';
 import { trackCtaClick, trackFormSubmit } from '../services/analytics';
+import { gmailComposeUrl, mailtoUrl } from '../lib/siteSettingsDefaults';
 
 const TelegramIcon = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
@@ -21,24 +23,20 @@ export const Footer: React.FC = () => {
   const [honeypot, setHoneypot] = useState('');
   const openedAt = useRef(Date.now());
   const { t, language } = useLanguage();
+  const { settings } = useSiteSettings();
   const [isDonationOpen, setIsDonationOpen] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
-  
-  const [emailLinkProps, setEmailLinkProps] = useState({
-    href: 'https://mail.google.com/mail/?view=cm&fs=1&to=kyiv.city.yc.nycu@gmail.com',
-    target: '_blank'
-  });
+  const [isMobile, setIsMobile] = useState(false);
+
+  const { contacts, social } = settings;
+  const address = language === 'en' ? contacts.addressEn : contacts.addressUk;
 
   useEffect(() => {
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    
-    if (isMobile) {
-      setEmailLinkProps({
-        href: 'mailto:kyiv.city.yc.nycu@gmail.com',
-        target: '_self'
-      });
-    }
+    setIsMobile(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
   }, []);
+
+  const emailHref = isMobile ? mailtoUrl(contacts.email) : gmailComposeUrl(contacts.email);
+  const emailTarget = isMobile ? '_self' : '_blank';
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,30 +89,30 @@ export const Footer: React.FC = () => {
             <ul className="space-y-3">
               <li className="text-gray-200 hover:text-white transition-colors">
                 <a 
-                  href="https://maps.app.goo.gl/oLVazPLxvkL6ibrv6" 
+                  href={contacts.addressMapsUrl || undefined} 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="flex items-start gap-3 w-full"
                 >
                   <MapPin className="w-5 h-5 text-kmmr-pink shrink-0" />
-                  <span className="text-sm">м. Київ, вул. Хрещатик, 36</span>
+                  <span className="text-sm">{address}</span>
                 </a>
               </li>
               <li className="text-gray-200 hover:text-white transition-colors">
                 <a 
-                  href={emailLinkProps.href} 
-                  target={emailLinkProps.target}
+                  href={emailHref} 
+                  target={emailTarget}
                   rel="noopener noreferrer"
                   className="flex items-center gap-3 w-full"
                 >
                   <Mail className="w-5 h-5 text-kmmr-pink shrink-0" />
-                  <span className="text-sm">kyiv.city.yc.nycu@gmail.com</span>
+                  <span className="text-sm">{contacts.email}</span>
                 </a>
               </li>
               <li className="text-gray-200 hover:text-white transition-colors">
-                <a href="tel:+380994568764" className="flex items-center gap-3 w-full">
+                <a href={`tel:${contacts.phoneTel}`} className="flex items-center gap-3 w-full">
                   <Phone className="w-5 h-5 text-kmmr-pink shrink-0" />
-                  <span className="text-sm">+38 (099) 456-87-64</span>
+                  <span className="text-sm">{contacts.phoneDisplay}</span>
                 </a>
               </li>
             </ul>
@@ -142,7 +140,6 @@ export const Footer: React.FC = () => {
                 disabled={status === 'loading' || status === 'success'}
                 className={`w-full px-4 py-2.5 ${ui.input} bg-white/10 border border-white/25 text-white placeholder-gray-300 focus:outline-none focus:border-kmmr-green transition-colors disabled:opacity-50`}
               />
-              {/* Secondary CTA — outline green (pink donate is primary) */}
               <button
                 type="submit"
                 disabled={status === 'loading' || status === 'success'}
@@ -165,21 +162,31 @@ export const Footer: React.FC = () => {
             <div>
               <h4 className="text-lg font-bold uppercase tracking-wider mb-4">{t('footer.follow')}</h4>
               <div className="flex gap-4">
-                <a href="https://www.instagram.com/kyiv.city.yc.nycu/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-kmmr-pink transition-all duration-300 transform hover:-translate-y-1">
-                  <Instagram className="w-5 h-5" />
-                </a>
-                <a href="https://www.facebook.com/kyiv.city.yc.nycu/" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-600 transition-all duration-300 transform hover:-translate-y-1">
-                  <Facebook className="w-5 h-5" />
-                </a>
-                <a href="https://t.me/Kyiv_City_Youth_Council" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-500 transition-all duration-300 transform hover:-translate-y-1">
-                  <TelegramIcon className="w-5 h-5" />
-                </a>
-                <a href="https://www.linkedin.com/company/kyiv-city-youth-council?originalSubdomain=ua" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-700 transition-all duration-300 transform hover:-translate-y-1">
-                  <Linkedin className="w-5 h-5" />
-                </a>
-                <a href="https://www.youtube.com/@kyiv_city_youth_council" target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-red-600 transition-all duration-300 transform hover:-translate-y-1">
-                  <Youtube className="w-5 h-5" />
-                </a>
+                {social.instagram && (
+                  <a href={social.instagram} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-kmmr-pink transition-all duration-300 transform hover:-translate-y-1">
+                    <Instagram className="w-5 h-5" />
+                  </a>
+                )}
+                {social.facebook && (
+                  <a href={social.facebook} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-600 transition-all duration-300 transform hover:-translate-y-1">
+                    <Facebook className="w-5 h-5" />
+                  </a>
+                )}
+                {social.telegram && (
+                  <a href={social.telegram} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-500 transition-all duration-300 transform hover:-translate-y-1">
+                    <TelegramIcon className="w-5 h-5" />
+                  </a>
+                )}
+                {social.linkedin && (
+                  <a href={social.linkedin} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-blue-700 transition-all duration-300 transform hover:-translate-y-1">
+                    <Linkedin className="w-5 h-5" />
+                  </a>
+                )}
+                {social.youtube && (
+                  <a href={social.youtube} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-red-600 transition-all duration-300 transform hover:-translate-y-1">
+                    <Youtube className="w-5 h-5" />
+                  </a>
+                )}
               </div>
             </div>
 
@@ -200,9 +207,11 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="border-t border-white/10 pt-8 text-center flex flex-col items-center gap-2">
-          <a href="https://nycukraine.org" target="_blank" rel="noopener noreferrer" className="text-sm text-gray-300 hover:text-white transition-colors pb-1">
-            {t('footer.memberOf')}
-          </a>
+          {social.nycUkraine && (
+            <a href={social.nycUkraine} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-300 hover:text-white transition-colors pb-1">
+              {t('footer.memberOf')}
+            </a>
+          )}
           <Link to="/privacy" className="text-sm text-gray-300 hover:text-white transition-colors">
             {t('footer.privacy')}
           </Link>

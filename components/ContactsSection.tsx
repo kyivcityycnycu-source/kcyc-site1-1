@@ -1,17 +1,18 @@
 import React from 'react';
 import { ExternalLink, Users } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { PARTICIPANT_JOIN_FORM_URL } from '../constants';
 import { trackCtaClick } from '../services/analytics';
 import { openExternal } from '../lib/openExternal';
 import { ui } from '../lib/uiClasses';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export const ContactsSection: React.FC = () => {
   const { t } = useLanguage();
+  const { settings } = useSiteSettings();
 
   const openJoinForm = () => {
     trackCtaClick('join', 'contacts');
-    openExternal(PARTICIPANT_JOIN_FORM_URL);
+    openExternal(settings.links.participantJoinForm);
   };
 
   return (

@@ -16,6 +16,7 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SiteSettingsProvider } from './context/SiteSettingsContext';
 import { SEO } from './components/SEO';
 import { CookieConsent } from './components/CookieConsent';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
@@ -184,9 +185,11 @@ const App = () => {
     <LanguageProvider>
       <ThemeProvider>
         <AuthProvider>
-          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppContent />
-          </Router>
+          <SiteSettingsProvider>
+            <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppContent />
+            </Router>
+          </SiteSettingsProvider>
         </AuthProvider>
       </ThemeProvider>
     </LanguageProvider>

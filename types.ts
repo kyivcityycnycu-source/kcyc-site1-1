@@ -151,6 +151,38 @@ export interface DonationRequisite {
   order?: number;
 }
 
+/** Site-wide editable content (Firestore `settings/site`). */
+export interface SiteSettings {
+  contacts: {
+    addressUk: string;
+    addressEn: string;
+    addressMapsUrl: string;
+    email: string;
+    phoneDisplay: string;
+    phoneTel: string;
+  };
+  social: {
+    instagram: string;
+    facebook: string;
+    telegram: string;
+    linkedin: string;
+    youtube: string;
+    nycUkraine: string;
+  };
+  links: {
+    memorandum: string;
+    chronologyDoc: string;
+    participantJoinForm: string;
+  };
+  stats: {
+    projects: number;
+    organizations: number;
+    partners: number;
+    initiatives: number;
+    suffix: string;
+  };
+}
+
 // New Types for Backend/Admin
 export interface ContactSubmission {
   id: string;

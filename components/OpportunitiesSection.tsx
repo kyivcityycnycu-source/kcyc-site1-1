@@ -10,18 +10,21 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { preloadImageUrls } from '../lib/preload';
 import { EmptyState, CardSkeleton } from './ui/SectionSkeleton';
 import { formatDisplayDate } from '../lib/dateDisplay';
-import { PARTICIPANT_JOIN_FORM_URL } from '../constants';
 import { openExternal } from '../lib/openExternal';
 import { trackOpportunityApply } from '../services/analytics';
+import { useSiteSettings } from '../context/SiteSettingsContext';
+import { DEFAULT_SITE_SETTINGS } from '../lib/siteSettingsDefaults';
 
 /** Prefer on-site ApplicationModal; Google Form only if set and not the join Form. */
-const shouldOpenExternalForm = (opp: Opportunity) => {
+const shouldOpenExternalForm = (opp: Opportunity, joinFormUrl: string) => {
   const link = (opp.googleFormLink || '').trim();
   if (!link) return false;
   if (opp.hasRegistration === false) return false;
   // Join Form is for «Приєднатися», not opportunities apply
+  const defaultJoin = DEFAULT_SITE_SETTINGS.links.participantJoinForm;
   if (
-    link === PARTICIPANT_JOIN_FORM_URL ||
+    link === joinFormUrl ||
+    link === defaultJoin ||
     link.includes('UKqw2hm1vRissead6') ||
     link.includes('1FAIpQLSfDE3b0ssxN7aS-wJdNhOeUXP8b1wovn3rDUujiN4tx7Tb9ww')
   ) {
@@ -36,6 +39,7 @@ interface OpportunitiesSectionProps {
 
 export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({ onlyModal = false }) => {
   const { language, t } = useLanguage();
+  const { settings } = useSiteSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const { id } = useParams<{ id: string }>();
@@ -263,7 +267,7 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({ only
                   onClick={(e) => {
                     e.stopPropagation();
                     trackOpportunityApply('list');
-                    if (shouldOpenExternalForm(opp)) {
+                    if (shouldOpenExternalForm(opp, settings.links.participantJoinForm)) {
                       openExternal(opp.googleFormLink!);
                       return;
                     }

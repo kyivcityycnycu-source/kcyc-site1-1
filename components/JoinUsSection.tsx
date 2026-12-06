@@ -2,21 +2,26 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Handshake, UserPlus, ChevronRight, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import { motion, AnimatePresence } from 'motion/react';
-import { PARTICIPANT_JOIN_FORM_URL } from '../constants';
 import { trackCtaClick } from '../services/analytics';
+import { gmailComposeUrl, mailtoUrl } from '../lib/siteSettingsDefaults';
 
 export const JoinUsSection: React.FC = () => {
   const { t } = useLanguage();
+  const { settings } = useSiteSettings();
   const [showChronology, setShowChronology] = useState(false);
-  const [emailLink, setEmailLink] = useState('https://mail.google.com/mail/?view=cm&fs=1&to=kyiv.city.yc.nycu@gmail.com');
+  const [isMobile, setIsMobile] = useState(false);
 
   React.useEffect(() => {
-    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    if (isMobile) {
-      setEmailLink('mailto:kyiv.city.yc.nycu@gmail.com');
-    }
+    setIsMobile(/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent));
   }, []);
+
+  const emailLink = isMobile
+    ? mailtoUrl(settings.contacts.email)
+    : gmailComposeUrl(settings.contacts.email);
+  const memo = settings.links.memorandum;
+  const joinForm = settings.links.participantJoinForm;
 
   const categories = [
     {
@@ -26,7 +31,7 @@ export const JoinUsSection: React.FC = () => {
       icon: Building2,
       color: 'bg-[#97C93E]',
       items: [
-        { text: t('joinUs.igs.memoSelfGov'), link: 'https://docs.google.com/document/d/1zi_9RikvGg2VJk5JsNUi4LAozJq3gk1e/edit?rtpof=true&sd=true&tab=t.0', linkText: t('joinUs.igs.memoLink') },
+        { text: t('joinUs.igs.memoSelfGov'), link: memo, linkText: t('joinUs.igs.memoLink') },
         { text: t('joinUs.igs.orgChronology'), action: () => setShowChronology(!showChronology) }
       ]
     },
@@ -37,7 +42,7 @@ export const JoinUsSection: React.FC = () => {
       icon: Handshake,
       color: 'bg-[#001D4A]',
       items: [
-        { text: t('joinUs.partner.memoRead'), link: 'https://docs.google.com/document/d/1zi_9RikvGg2VJk5JsNUi4LAozJq3gk1e/edit?usp=sharing&ouid=108583037115454714008&rtpof=true&sd=true', linkText: t('joinUs.partner.memoLink') },
+        { text: t('joinUs.partner.memoRead'), link: memo, linkText: t('joinUs.partner.memoLink') },
         { text: t('joinUs.partner.emailContact'), link: emailLink, linkText: 'пошту' }
       ]
     },
@@ -50,7 +55,7 @@ export const JoinUsSection: React.FC = () => {
       items: [
         {
           text: t('joinUs.volunteer.fillForm'),
-          link: PARTICIPANT_JOIN_FORM_URL,
+          link: joinForm,
           linkText: t('joinUs.volunteer.formLink'),
           onLinkClick: () => trackCtaClick('join', 'join_us'),
         },
@@ -61,8 +66,8 @@ export const JoinUsSection: React.FC = () => {
 
   const chronologySteps = [
     { title: t('joinUs.chronology.step1'), desc: t('joinUs.chronology.step1Desc'), color: 'bg-[#97C93E]' },
-    { title: t('joinUs.chronology.step2'), desc: t('joinUs.chronology.step2Desc'), color: 'bg-[#D81B94]', link: 'https://drive.google.com/file/d/1JB4xZ5lr2SSmZ6geFVh2NTWFFzSwhA6-/view' },
-    { title: t('joinUs.chronology.step3'), desc: t('joinUs.chronology.step3Desc'), color: 'bg-[#001D4A]', link: 'https://docs.google.com/document/d/1zi_9RikvGg2VJk5JsNUi4LAozJq3gk1e/edit?usp=sharing&ouid=108583037115454714008&rtpof=true&sd=true' },
+    { title: t('joinUs.chronology.step2'), desc: t('joinUs.chronology.step2Desc'), color: 'bg-[#D81B94]', link: settings.links.chronologyDoc },
+    { title: t('joinUs.chronology.step3'), desc: t('joinUs.chronology.step3Desc'), color: 'bg-[#001D4A]', link: memo },
     { title: t('joinUs.chronology.step4'), desc: t('joinUs.chronology.step4Desc'), color: 'bg-[#4A2C2A]' },
     { title: t('joinUs.chronology.step5'), desc: t('joinUs.chronology.step5Desc'), color: 'bg-[#FF8A00]' }
   ];

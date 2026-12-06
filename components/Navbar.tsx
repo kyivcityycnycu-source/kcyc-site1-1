@@ -7,8 +7,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { ui } from '../lib/uiClasses';
 import { trackCtaClick } from '../services/analytics';
-import { PARTICIPANT_JOIN_FORM_URL } from '../constants';
 import { openExternal } from '../lib/openExternal';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export const Navbar: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -18,6 +18,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { settings } = useSiteSettings();
 
   const currentLinks = language === 'uk' ? NAV_LINKS_UK : NAV_LINKS_EN;
   const isHome = location.pathname === '/';
@@ -72,7 +73,7 @@ export const Navbar: React.FC = () => {
   const handleJoinClick = (place: 'navbar' | 'navbar_mobile' = 'navbar') => {
     setIsOpen(false);
     trackCtaClick('join', place);
-    openExternal(PARTICIPANT_JOIN_FORM_URL);
+    openExternal(settings.links.participantJoinForm);
   };
 
   const toggleLanguage = () => {

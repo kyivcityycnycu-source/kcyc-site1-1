@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 interface StatItemProps {
   endValue: number;
@@ -71,12 +72,15 @@ const Counter: React.FC<StatItemProps> = ({ endValue, label, suffix = '', durati
 
 export const StatsBanner: React.FC = () => {
   const { t } = useLanguage();
+  const { settings } = useSiteSettings();
+  const { stats: s } = settings;
+  const suffix = s.suffix || '+';
   
   const stats = [
-    { value: 100, label: t('stats.projects'), suffix: '+' },
-    { value: 12, label: t('stats.organizations'), suffix: '+' },
-    { value: 20, label: t('stats.partners'), suffix: '+' },
-    { value: 100, label: t('stats.initiatives'), suffix: '+' },
+    { value: s.projects, label: t('stats.projects'), suffix },
+    { value: s.organizations, label: t('stats.organizations'), suffix },
+    { value: s.partners, label: t('stats.partners'), suffix },
+    { value: s.initiatives, label: t('stats.initiatives'), suffix },
   ];
 
   return (
