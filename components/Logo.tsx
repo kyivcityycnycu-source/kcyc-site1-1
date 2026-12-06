@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -7,39 +7,76 @@ interface LogoProps {
   forceTheme?: 'light' | 'dark';
 }
 
-const LOGOS = {
+/** Same PNG assets as Storage — served from the site for faster first paint */
+export const LOGOS = {
   uk: {
-    // UK Light Theme (usually dark logo)
-    light: 'https://firebasestorage.googleapis.com/v0/b/kcyc-site-b9544.firebasestorage.app/o/LOGO%20KCYC%2FLogo%20%D0%9A%D0%9C%D0%9C%D0%A0%20ua%20color%20(2).png?alt=media&token=5dd239fe-0ad2-4193-97e8-aeea677b6c51',
-    // UK Dark Theme (usually light logo)
-    dark: 'https://firebasestorage.googleapis.com/v0/b/kcyc-site-b9544.firebasestorage.app/o/LOGO%20KCYC%2FLogo%20%D0%9A%D0%9C%D0%9C%D0%A0%20ua%20color%20(3).png?alt=media&token=7a1689b5-aeba-4d37-92f3-f2b11a6a94bd'
+    light: '/logos/logo-uk-light.png',
+    dark: '/logos/logo-uk-dark.png',
   },
   en: {
-    // EN Light Theme
-    light: 'https://firebasestorage.googleapis.com/v0/b/kcyc-site-b9544.firebasestorage.app/o/LOGO%20KCYC%2FLogo%20ENG%20color%20(2).png?alt=media&token=171de289-8ae9-4d85-8bbf-d8d0e67eff8f',
-    // EN Dark Theme
-    dark: 'https://firebasestorage.googleapis.com/v0/b/kcyc-site-b9544.firebasestorage.app/o/LOGO%20KCYC%2FLogo%20ENG%20color%20(3).png?alt=media&token=aaf22fa3-6877-4bdb-a7ae-e7bb2013cc15'
-  }
-};
+    light: '/logos/logo-en-light.png',
+    dark: '/logos/logo-en-dark.png',
+  },
+} as const;
 
-export const Logo: React.FC<LogoProps> = ({ className = "h-12", forceTheme }) => {
+const ALL_LOGO_URLS = [
+  LOGOS.uk.light,
+  LOGOS.uk.dark,
+  LOGOS.en.light,
+  LOGOS.en.dark,
+];
+
+let logosPrefetched = false;
+
+function prefetchAllLogos() {
+  if (logosPrefetched || typeof document === 'undefined') return;
+  logosPrefetched = true;
+  ALL_LOGO_URLS.forEach((href) => {
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.as = 'image';
+    link.href = href;
+    document.head.appendChild(link);
+  });
+}
+
+export const Logo: React.FC<LogoProps> = ({ className = 'h-12', forceTheme }) => {
   const { language } = useLanguage();
   const { theme } = useTheme();
-  
-  // Use forced theme if provided, otherwise use global theme
-  const activeTheme = forceTheme || theme;
-  
-  const getLogoSrc = () => {
-    const langKey = language === 'en' ? 'en' : 'uk';
-    const themeKey = activeTheme === 'dark' ? 'dark' : 'light';
-    return LOGOS[langKey][themeKey];
-  };
 
+  const activeTheme = forceTheme || theme;
+  const langKey = language === 'en' ? 'en' : 'uk';
+  const pair = LOGOS[langKey];
+  const alt =
+    language === 'uk' ? 'Київська Міська Молодіжна Рада' : 'Kyiv City Youth Council';
+
+  useEffect(() => {
+    prefetchAllLogos();
+  }, []);
+
+  // Keep both theme variants mounted so switching theme is instant (no re-fetch flash).
   return (
-    <img 
-      src={getLogoSrc()}
-      alt={language === 'uk' ? 'Київська Міська Молодіжна Рада' : 'Kyiv City Youth Council'} 
-      className={`${className} w-auto object-contain transition-all duration-300`}
-    />
+    <span className={`relative inline-flex items-center ${className}`}>
+      <img
+        src={pair.light}
+        alt={activeTheme === 'light' ? alt : ''}
+        aria-hidden={activeTheme !== 'light'}
+        decoding="async"
+        fetchPriority={activeTheme === 'light' ? 'high' : 'low'}
+        className={`${className} w-auto object-contain transition-opacity duration-200 ${
+          activeTheme === 'light' ? 'opacity-100 relative' : 'opacity-0 absolute inset-0 pointer-events-none'
+        }`}
+      />
+      <img
+        src={pair.dark}
+        alt={activeTheme === 'dark' ? alt : ''}
+        aria-hidden={activeTheme !== 'dark'}
+        decoding="async"
+        fetchPriority={activeTheme === 'dark' ? 'high' : 'low'}
+        className={`${className} w-auto object-contain transition-opacity duration-200 ${
+          activeTheme === 'dark' ? 'opacity-100 relative' : 'opacity-0 absolute inset-0 pointer-events-none'
+        }`}
+      />
+    </span>
   );
 };

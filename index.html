@@ -8,7 +8,10 @@
     
     <!-- Основні SEO теги -->
     <link rel="preconnect" href="https://firebasestorage.googleapis.com" />
-    <!-- Preload only LCP hero image (other photos load lazily) -->
+    <!-- Logos from same origin (faster than Storage); preload both themes for instant switch -->
+    <link rel="preload" as="image" href="/logos/logo-uk-light.png" fetchpriority="high" />
+    <link rel="preload" as="image" href="/logos/logo-uk-dark.png" />
+    <!-- Preload LCP hero image (other photos load lazily) -->
     <link rel="preload" as="image" href="https://firebasestorage.googleapis.com/v0/b/kcyc-site-b9544.firebasestorage.app/o/Photo%2F195162.jpg?alt=media&token=fc7b25f9-61d7-45f4-a1df-fc14a30051d9" />
     <meta name="description" content="Київська Міська Молодіжна Рада (КММР) — Найбільше молодіжне обʼєднання Києва. Платформа для консолідованої взаємодії учасників молодіжної політики міста Київ, з метою спільної роботи над розвитком молодіжної сфери та формування активної всебічно розвиненої молодої особистості." />
     <meta name="keywords" content="КММР, Київська Міська Молодіжна Рада, молодь Києва, молодіжна політика, громадські організації, молодіжні ініціативи" />
