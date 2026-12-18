@@ -243,7 +243,12 @@ export const translations = {
         job: 'Робота'
       },
       deadline: 'Дедлайн',
-      apply: 'Подати заявку',
+      apply: 'Відгукнутися',
+      viewDetails: 'Детальніше',
+      backToList: 'До всіх можливостей',
+      registrationClosed: 'Реєстрація закрита',
+      notFoundTitle: 'Можливість не знайдена',
+      notFoundDesc: 'Можливо, її вже зняли з публікації. Поверніться до списку.',
       emptyTitle: 'Зараз немає відкритих можливостей',
       emptyDesc: 'Загляньте пізніше або напишіть нам через форму «Приєднатися».',
       ongoing: 'Постійний набір'
@@ -520,6 +525,11 @@ export const translations = {
       },
       deadline: 'Deadline',
       apply: 'Apply',
+      viewDetails: 'View details',
+      backToList: 'Back to all opportunities',
+      registrationClosed: 'Registration closed',
+      notFoundTitle: 'Opportunity not found',
+      notFoundDesc: 'It may have been unpublished. Go back to the list.',
       emptyTitle: 'No open opportunities right now',
       emptyDesc: 'Check back later or reach out via the Join form.',
       ongoing: 'Open recruitment'

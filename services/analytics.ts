@@ -119,6 +119,8 @@ export const trackProjectOpen = (place: "card" | "modal", projectId?: string) =>
   trackEvent("project_open", params);
 };
 
-export const trackOpportunityApply = (source: "list" | "modal") => {
+export const trackOpportunityApply = (
+  source: "list" | "modal" | "detail" | "detail_modal"
+) => {
   trackEvent("opportunity_apply_click", { source });
 };
