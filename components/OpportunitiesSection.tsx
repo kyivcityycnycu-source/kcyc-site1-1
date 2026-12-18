@@ -52,11 +52,27 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
   const [selectedOpportunity, setSelectedOpportunity] = useState<Opportunity | null>(null);
   const [applyOpp, setApplyOpp] = useState<Opportunity | null>(null);
 
+  const isJob = (opp: Opportunity | null | undefined) => opp?.type === 'Job';
+
+  const sortOpportunities = (list: Opportunity[]) =>
+    [...list].sort((a, b) => {
+      const aJob = a.type === 'Job' ? 0 : 1;
+      const bJob = b.type === 'Job' ? 0 : 1;
+      if (aJob !== bJob) return aJob - bJob;
+      return 0;
+    });
+
   useEffect(() => {
     if (id && opportunities.length > 0) {
-      const opp = opportunities.find((o) => o.id === id);
-      setSelectedOpportunity(opp || null);
-      setApplyOpp(null);
+      const opp = opportunities.find((o) => o.id === id) || null;
+      if (isJob(opp)) {
+        setSelectedOpportunity(opp);
+        setApplyOpp(null);
+      } else {
+        // Не-вакансії: одразу форма, без сторінки опису
+        setSelectedOpportunity(null);
+        setApplyOpp(opp);
+      }
     } else if (!id) {
       setSelectedOpportunity(null);
       setApplyOpp(null);
@@ -122,9 +138,8 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
     }
   };
 
-  const openDetail = (opp: Opportunity) => {
-    // From the opportunities list → full page. From home → overlay detail.
-    const onList = location.pathname === '/opportunities';
+  const openJobDetail = (opp: Opportunity) => {
+    const onList = location.pathname === '/opportunities' || location.pathname.startsWith('/opportunities/');
     navigate(`/opportunities/${opp.id}`, {
       state: onList
         ? undefined
@@ -135,13 +150,41 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
     });
   };
 
-  const handleApply = (opp: Opportunity) => {
-    trackOpportunityApply(onlyModal || location.state?.backgroundLocation ? 'detail_modal' : 'detail');
+  const handleApply = (opp: Opportunity, source: 'list' | 'detail' | 'detail_modal' | 'modal' = 'list') => {
+    trackOpportunityApply(source);
     if (shouldOpenExternalForm(opp, settings.links.participantJoinForm)) {
       openExternal(opp.googleFormLink!);
       return;
     }
     setApplyOpp(opp);
+  };
+
+  const handleCardActivate = (opp: Opportunity) => {
+    if (isJob(opp)) {
+      openJobDetail(opp);
+      return;
+    }
+    // Проєкти / навчання / події — одразу відгук
+    if (shouldOpenExternalForm(opp, settings.links.participantJoinForm)) {
+      trackOpportunityApply('list');
+      openExternal(opp.googleFormLink!);
+      return;
+    }
+    navigate(`/opportunities/${opp.id}`, {
+      state: {
+        backgroundLocation: location,
+        fromHome: location.pathname === '/',
+      },
+    });
+  };
+
+  const handleCloseApply = () => {
+    setApplyOpp(null);
+    if (!isJob(selectedOpportunity) && id) {
+      if (location.state?.backgroundLocation) navigate(-1);
+      else if (location.state?.fromHome) navigate('/');
+      else navigate('/opportunities');
+    }
   };
 
   useEffect(() => {
@@ -172,15 +215,15 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
           .map(convertProjectToOpp);
 
         if (fetchedOpps.length === 0 && activeProjectsAsOpps.length === 0) {
-          setOpportunities(loadStaticData());
+          setOpportunities(sortOpportunities(loadStaticData()));
         } else {
-          const merged = [...fetchedOpps, ...activeProjectsAsOpps];
+          const merged = sortOpportunities([...fetchedOpps, ...activeProjectsAsOpps]);
           setOpportunities(merged);
           preloadImageUrls(merged.map((o) => o.image).filter(Boolean) as string[]);
         }
       } catch (error) {
         console.error('Error fetching opportunities:', error);
-        setOpportunities(loadStaticData());
+        setOpportunities(sortOpportunities(loadStaticData()));
       } finally {
         setLoading(false);
       }
@@ -264,7 +307,12 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
         ) : (
           <button
             type="button"
-            onClick={() => handleApply(selectedOpportunity)}
+            onClick={() =>
+              handleApply(
+                selectedOpportunity,
+                onlyModal || location.state?.backgroundLocation ? 'detail_modal' : 'detail'
+              )
+            }
             className="w-full bg-kmmr-pink hover:bg-pink-600 text-white text-lg font-bold py-4 rounded-full shadow-lg shadow-pink-200 dark:shadow-none transition-all flex items-center justify-center gap-2"
           >
             {t('opportunities.apply')}
@@ -278,25 +326,35 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
   const applyModal = (
     <ApplicationModal
       isOpen={!!applyOpp}
-      onClose={() => setApplyOpp(null)}
+      onClose={handleCloseApply}
       opportunity={applyOpp}
     />
   );
 
-  // Overlay from another page (e.g. home): detail modal → then apply form
+  // Overlay from another page (e.g. home)
   if (onlyModal) {
+    // Job → опис, потім форма. Інше → одразу форма.
+    if (selectedOpportunity && isJob(selectedOpportunity)) {
+      return (
+        <>
+          <Modal isOpen onClose={handleCloseDetail} size="4xl">
+            {detailBody}
+          </Modal>
+          {applyModal}
+        </>
+      );
+    }
     return (
-      <>
-        <Modal isOpen={!!selectedOpportunity} onClose={handleCloseDetail} size="4xl">
-          {detailBody}
-        </Modal>
-        {applyModal}
-      </>
+      <ApplicationModal
+        isOpen={!!applyOpp}
+        onClose={handleCloseApply}
+        opportunity={applyOpp}
+      />
     );
   }
 
-  // Full-page vacancy view (job-board style)
-  if (id) {
+  // Full-page vacancy view — тільки для типу «Робота»
+  if (id && (loading || isJob(selectedOpportunity))) {
     return (
       <div className="py-10 md:py-16 bg-white dark:bg-gray-950 transition-colors duration-300 min-h-[60vh]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -362,10 +420,10 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    openDetail(opp);
+                    handleCardActivate(opp);
                   }
                 }}
-                onClick={() => openDetail(opp)}
+                onClick={() => handleCardActivate(opp)}
                 className="border border-gray-100 dark:border-gray-700 rounded-2xl p-6 hover:border-kmmr-pink/30 hover:shadow-lg transition-all duration-300 group bg-gray-50 dark:bg-gray-800 hover:bg-white dark:hover:bg-gray-700 animate-fade-in-up flex flex-col cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kmmr-pink"
               >
                 <div className="flex justify-between items-start mb-4">
@@ -375,7 +433,9 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
                         ? 'bg-kmmr-green/10 text-kmmr-green'
                         : opp.type === 'Education'
                           ? 'bg-kmmr-blue/10 text-kmmr-blue dark:text-blue-400 dark:bg-blue-400/10'
-                          : 'bg-kmmr-pink/10 text-kmmr-pink'
+                          : opp.type === 'Job'
+                            ? 'bg-kmmr-pink/10 text-kmmr-pink'
+                            : 'bg-kmmr-pink/10 text-kmmr-pink'
                     }`}
                   >
                     {getTypeLabel(opp.type)}
@@ -402,13 +462,16 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
                 </p>
 
                 <span className="text-sm font-bold text-kmmr-blue dark:text-blue-400 border-b-2 border-transparent group-hover:border-kmmr-pink transition-all self-start">
-                  {t('opportunities.viewDetails')}
+                  {isJob(opp) ? t('opportunities.viewDetails') : t('opportunities.apply')}
                 </span>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {/* Форма для не-вакансій з URL /opportunities/:id */}
+      {applyModal}
     </div>
   );
 };

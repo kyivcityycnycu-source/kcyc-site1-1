@@ -3519,12 +3519,10 @@ export const AdminDashboard: React.FC = () => {
 
                        </div>
 
-                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Опис ({oppLang})</label>
-
-                          {oppLang === 'uk' ? <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.description || ''} onChange={e => setNewOpp({...newOpp, description: e.target.value})} /> 
-
-                                             : <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.descriptionEn || ''} onChange={e => setNewOpp({...newOpp, descriptionEn: e.target.value})} />}
-
+                       <div className="space-y-2 md:col-span-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Опис вакансії / можливості ({oppLang})</label>
+                          <p className="text-xs text-gray-500">Для типу «Робота» сюди повний текст: обовʼязки, вимоги, умови — він показується на сторінці перед відгуком.</p>
+                          {oppLang === 'uk' ? <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[160px]" value={newOpp.description || ''} onChange={e => setNewOpp({...newOpp, description: e.target.value})} />
+                                             : <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[160px]" value={newOpp.descriptionEn || ''} onChange={e => setNewOpp({...newOpp, descriptionEn: e.target.value})} />}
                        </div>
 
                        <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Тип</label><select className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.type} onChange={e => setNewOpp({...newOpp, type: e.target.value as any})}><option value="Volunteering">Проєкт</option><option value="Event">Подія</option><option value="Education">Навчання</option><option value="Job">Робота</option></select></div>
