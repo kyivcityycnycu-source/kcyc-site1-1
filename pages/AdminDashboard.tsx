@@ -2035,6 +2035,8 @@ export const AdminDashboard: React.FC = () => {
         googleFormLink: newOpp.googleFormLink || '',
         hasRegistration: newOpp.hasRegistration !== undefined ? newOpp.hasRegistration : true,
         questions: newOpp.questions || [],
+        job: newOpp.job || {},
+        jobEn: newOpp.jobEn || {},
       };
 
 
@@ -3511,25 +3513,71 @@ export const AdminDashboard: React.FC = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl">
 
-                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Заголовок ({oppLang})</label>
+                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Заголовок посади ({oppLang})</label>
 
-                          {oppLang === 'uk' ? <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.title || ''} onChange={e => setNewOpp({...newOpp, title: e.target.value})} required /> 
+                          {oppLang === 'uk' ? <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.title || ''} onChange={e => setNewOpp({...newOpp, title: e.target.value})} required placeholder="Напр. Координатор інституційних партнерств" /> 
 
-                                             : <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.titleEn || ''} onChange={e => setNewOpp({...newOpp, titleEn: e.target.value})} />}
+                                             : <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.titleEn || ''} onChange={e => setNewOpp({...newOpp, titleEn: e.target.value})} placeholder="e.g. Institutional Partnerships Coordinator" />}
 
-                       </div>
-
-                       <div className="space-y-2 md:col-span-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Опис вакансії / можливості ({oppLang})</label>
-                          <p className="text-xs text-gray-500">Для типу «Робота» сюди повний текст: обовʼязки, вимоги, умови — він показується на сторінці перед відгуком.</p>
-                          {oppLang === 'uk' ? <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[160px]" value={newOpp.description || ''} onChange={e => setNewOpp({...newOpp, description: e.target.value})} />
-                                             : <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[160px]" value={newOpp.descriptionEn || ''} onChange={e => setNewOpp({...newOpp, descriptionEn: e.target.value})} />}
                        </div>
 
                        <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Тип</label><select className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.type} onChange={e => setNewOpp({...newOpp, type: e.target.value as any})}><option value="Volunteering">Проєкт</option><option value="Event">Подія</option><option value="Education">Навчання</option><option value="Job">Робота</option></select></div>
 
-                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Дедлайн (Залиште пустим для постійного набору)</label><input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" type="date" value={newOpp.deadline || ''} onChange={e => setNewOpp({...newOpp, deadline: e.target.value})} /></div>
+                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Дедлайн (пусто = постійний набір)</label><input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" type="date" value={newOpp.deadline || ''} onChange={e => setNewOpp({...newOpp, deadline: e.target.value})} /></div>
+
+                       {newOpp.type !== 'Job' && (
+                         <div className="space-y-2 md:col-span-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Опис ({oppLang})</label>
+                            {oppLang === 'uk' ? <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[120px]" value={newOpp.description || ''} onChange={e => setNewOpp({...newOpp, description: e.target.value})} />
+                                               : <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[120px]" value={newOpp.descriptionEn || ''} onChange={e => setNewOpp({...newOpp, descriptionEn: e.target.value})} />}
+                         </div>
+                       )}
+
+                       {newOpp.type === 'Job' && (
+                         <div className="space-y-2 md:col-span-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Короткий опис для картки ({oppLang})</label>
+                            <p className="text-xs text-gray-500">1–2 речення у списку можливостей.</p>
+                            {oppLang === 'uk' ? <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[72px]" value={newOpp.description || ''} onChange={e => setNewOpp({...newOpp, description: e.target.value})} placeholder="Коротка суть вакансії для плашки…" />
+                                               : <textarea className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[72px]" value={newOpp.descriptionEn || ''} onChange={e => setNewOpp({...newOpp, descriptionEn: e.target.value})} />}
+                         </div>
+                       )}
 
                     </div>
+
+                    {newOpp.type === 'Job' && (
+                      <div className="space-y-4 border border-kmmr-pink/20 bg-pink-50/40 dark:bg-pink-950/10 rounded-2xl p-5">
+                        <div>
+                          <h4 className="font-bold text-lg text-kmmr-pink">Вакансія — блоки на сторінці</h4>
+                          <p className="text-xs text-gray-500 mt-1">Кожен блок окремо. У списках пиши з нового рядка або з «• ».</p>
+                        </div>
+                        {([
+                          ['about', 'Про роль', 'Ким буде людина і навіщо ця позиція…'],
+                          ['responsibilities', 'Обовʼязки', '• пункт\n• пункт'],
+                          ['requirements', 'Ми очікуємо / вимоги', '• досвід…\n• навички…'],
+                          ['offer', 'Ми пропонуємо', '• досвід\n• команда…'],
+                          ['conditions', 'Умови', 'Формат, графік, локація…'],
+                          ['howToApply', 'Як відгукнутися', 'Натисни «Відгукнутися» і заповни анкету…'],
+                        ] as const).map(([key, label, ph]) => {
+                          const job = (oppLang === 'uk' ? newOpp.job : newOpp.jobEn) || {};
+                          const value = (job as any)[key] || '';
+                          return (
+                            <div key={key} className="space-y-1">
+                              <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{label} ({oppLang.toUpperCase()})</label>
+                              <textarea
+                                className="w-full border dark:border-gray-700 p-3 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 min-h-[100px] font-sans text-sm"
+                                value={value}
+                                placeholder={ph}
+                                onChange={(e) => {
+                                  if (oppLang === 'uk') {
+                                    setNewOpp({ ...newOpp, job: { ...(newOpp.job || {}), [key]: e.target.value } });
+                                  } else {
+                                    setNewOpp({ ...newOpp, jobEn: { ...(newOpp.jobEn || {}), [key]: e.target.value } });
+                                  }
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     <div className="border-t border-gray-200 dark:border-gray-800 pt-6">
 

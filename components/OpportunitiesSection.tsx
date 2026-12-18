@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { query, collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
-import { Opportunity, Project } from '../types';
+import { JobVacancyContent, Opportunity, Project } from '../types';
 import { ApplicationModal } from './ApplicationModal';
 import { Modal } from './ui/Modal';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -294,11 +294,65 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
           </span>
         </div>
 
-        <div className="prose dark:prose-invert text-gray-600 dark:text-gray-300 mb-8 w-full max-w-none">
-          <p className="whitespace-pre-wrap leading-relaxed text-base md:text-lg">
-            {selectedOpportunity.description}
-          </p>
-        </div>
+        {(() => {
+          const jobContent: JobVacancyContent | undefined =
+            language === 'en'
+              ? selectedOpportunity.jobEn || selectedOpportunity.job
+              : selectedOpportunity.job || selectedOpportunity.jobEn;
+          const sections: { key: keyof JobVacancyContent; label: string }[] = [
+            { key: 'about', label: t('opportunities.jobSections.about') },
+            { key: 'responsibilities', label: t('opportunities.jobSections.responsibilities') },
+            { key: 'requirements', label: t('opportunities.jobSections.requirements') },
+            { key: 'offer', label: t('opportunities.jobSections.offer') },
+            { key: 'conditions', label: t('opportunities.jobSections.conditions') },
+            { key: 'howToApply', label: t('opportunities.jobSections.howToApply') },
+          ];
+          const hasStructured =
+            isJob(selectedOpportunity) &&
+            sections.some((s) => (jobContent?.[s.key] || '').trim());
+
+          if (hasStructured && jobContent) {
+            return (
+              <div className="space-y-7 mb-8 text-gray-600 dark:text-gray-300">
+                {sections.map((s) => {
+                  const raw = (jobContent[s.key] || '').trim();
+                  if (!raw) return null;
+                  const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+                  const asList = lines.length > 1 || lines.some((l) => /^[•\-\u2013*]/.test(l));
+                  return (
+                    <section key={s.key}>
+                      <h4 className="text-lg font-bold text-kmmr-blue dark:text-white mb-2">
+                        {s.label}
+                      </h4>
+                      {asList ? (
+                        <ul className="space-y-2 list-none pl-0">
+                          {lines.map((line, i) => (
+                            <li key={i} className="flex gap-2 leading-relaxed">
+                              <span className="text-kmmr-pink font-bold shrink-0">•</span>
+                              <span>{line.replace(/^[•\-\u2013*]\s*/, '')}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="whitespace-pre-wrap leading-relaxed text-base md:text-lg">
+                          {raw}
+                        </p>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            );
+          }
+
+          return (
+            <div className="prose dark:prose-invert text-gray-600 dark:text-gray-300 mb-8 w-full max-w-none">
+              <p className="whitespace-pre-wrap leading-relaxed text-base md:text-lg">
+                {selectedOpportunity.description}
+              </p>
+            </div>
+          );
+        })()}
 
         {selectedOpportunity.hasRegistration === false ? (
           <div className="w-full bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-bold py-4 rounded-full text-center">
