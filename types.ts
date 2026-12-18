@@ -63,7 +63,7 @@ export interface Project {
   questions?: FormQuestion[]; // Custom form questions
 }
 
-/** Structured vacancy blocks for type === 'Job' (shown on detail page). */
+/** Legacy structured vacancy blocks (read-only fallback if description empty). */
 export interface JobVacancyContent {
   about?: string;
   responsibilities?: string;
@@ -77,7 +77,6 @@ export interface Opportunity {
   id: string;
   title: string;
   titleEn?: string;
-  /** Short teaser for cards / non-job types */
   description: string;
   descriptionEn?: string;
   deadline: string;
@@ -87,9 +86,9 @@ export interface Opportunity {
   googleFormLink?: string; // Link to Google Form
   hasRegistration?: boolean;
   questions?: FormQuestion[]; // Custom form questions
-  /** UA structured vacancy (Job) */
+  /** @deprecated use description */
   job?: JobVacancyContent;
-  /** EN structured vacancy (Job) */
+  /** @deprecated use descriptionEn */
   jobEn?: JobVacancyContent;
 }
 

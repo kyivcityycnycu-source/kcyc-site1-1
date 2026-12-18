@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Clock } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { query, collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebaseConfig';
-import { JobVacancyContent, Opportunity, Project } from '../types';
+import { Opportunity, Project } from '../types';
 import { ApplicationModal } from './ApplicationModal';
 import { Modal } from './ui/Modal';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -295,61 +295,66 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
         </div>
 
         {(() => {
-          const jobContent: JobVacancyContent | undefined =
+          const legacyJob =
             language === 'en'
               ? selectedOpportunity.jobEn || selectedOpportunity.job
               : selectedOpportunity.job || selectedOpportunity.jobEn;
-          const sections: { key: keyof JobVacancyContent; label: string }[] = [
-            { key: 'about', label: t('opportunities.jobSections.about') },
-            { key: 'responsibilities', label: t('opportunities.jobSections.responsibilities') },
-            { key: 'requirements', label: t('opportunities.jobSections.requirements') },
-            { key: 'offer', label: t('opportunities.jobSections.offer') },
-            { key: 'conditions', label: t('opportunities.jobSections.conditions') },
-            { key: 'howToApply', label: t('opportunities.jobSections.howToApply') },
-          ];
-          const hasStructured =
-            isJob(selectedOpportunity) &&
-            sections.some((s) => (jobContent?.[s.key] || '').trim());
+          const legacyText = legacyJob
+            ? [
+                legacyJob.about,
+                legacyJob.responsibilities,
+                legacyJob.requirements,
+                legacyJob.offer,
+                legacyJob.conditions,
+                legacyJob.howToApply,
+              ]
+                .map((p) => (p || '').trim())
+                .filter(Boolean)
+                .join('\n\n')
+            : '';
+          const raw = (selectedOpportunity.description || '').trim() || legacyText;
+          if (!raw) return null;
 
-          if (hasStructured && jobContent) {
-            return (
-              <div className="space-y-7 mb-8 text-gray-600 dark:text-gray-300">
-                {sections.map((s) => {
-                  const raw = (jobContent[s.key] || '').trim();
-                  if (!raw) return null;
-                  const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
-                  const asList = lines.length > 1 || lines.some((l) => /^[•\-\u2013*]/.test(l));
-                  return (
-                    <section key={s.key}>
-                      <h4 className="text-lg font-bold text-kmmr-blue dark:text-white mb-2">
-                        {s.label}
-                      </h4>
-                      {asList ? (
-                        <ul className="space-y-2 list-none pl-0">
-                          {lines.map((line, i) => (
-                            <li key={i} className="flex gap-2 leading-relaxed">
-                              <span className="text-kmmr-pink font-bold shrink-0">•</span>
-                              <span>{line.replace(/^[•\-\u2013*]\s*/, '')}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="whitespace-pre-wrap leading-relaxed text-base md:text-lg">
-                          {raw}
-                        </p>
-                      )}
-                    </section>
-                  );
-                })}
-              </div>
+          const lines = raw.split('\n').map((l) => l.trimEnd());
+          const nodes: React.ReactNode[] = [];
+          let listBuf: string[] = [];
+
+          const flushList = () => {
+            if (!listBuf.length) return;
+            nodes.push(
+              <ul key={`ul-${nodes.length}`} className="space-y-2 list-none pl-0 my-3">
+                {listBuf.map((line, i) => (
+                  <li key={i} className="flex gap-2 leading-relaxed">
+                    <span className="text-kmmr-pink font-bold shrink-0">•</span>
+                    <span>{line.replace(/^[•\-\u2013*]\s*/, '')}</span>
+                  </li>
+                ))}
+              </ul>
             );
-          }
+            listBuf = [];
+          };
+
+          lines.forEach((line, i) => {
+            if (!line.trim()) {
+              flushList();
+              return;
+            }
+            if (/^[•\-\u2013*]\s+/.test(line.trim())) {
+              listBuf.push(line.trim());
+              return;
+            }
+            flushList();
+            nodes.push(
+              <p key={`p-${i}`} className="leading-relaxed text-base md:text-lg mb-3 last:mb-0">
+                {line.trim()}
+              </p>
+            );
+          });
+          flushList();
 
           return (
-            <div className="prose dark:prose-invert text-gray-600 dark:text-gray-300 mb-8 w-full max-w-none">
-              <p className="whitespace-pre-wrap leading-relaxed text-base md:text-lg">
-                {selectedOpportunity.description}
-              </p>
+            <div className="text-gray-600 dark:text-gray-300 mb-8 w-full">
+              {nodes}
             </div>
           );
         })()}

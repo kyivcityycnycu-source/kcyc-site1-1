@@ -252,14 +252,6 @@ export const translations = {
       emptyTitle: 'Зараз немає відкритих можливостей',
       emptyDesc: 'Загляньте пізніше або напишіть нам через форму «Приєднатися».',
       ongoing: 'Постійний набір',
-      jobSections: {
-        about: 'Про роль',
-        responsibilities: 'Обовʼязки',
-        requirements: 'Ми очікуємо',
-        offer: 'Ми пропонуємо',
-        conditions: 'Умови',
-        howToApply: 'Як відгукнутися'
-      }
     },
     documents: {
       tag: 'Відкритість та прозорість',
@@ -541,14 +533,6 @@ export const translations = {
       emptyTitle: 'No open opportunities right now',
       emptyDesc: 'Check back later or reach out via the Join form.',
       ongoing: 'Open recruitment',
-      jobSections: {
-        about: 'About the role',
-        responsibilities: 'Responsibilities',
-        requirements: 'What we look for',
-        offer: 'What we offer',
-        conditions: 'Conditions',
-        howToApply: 'How to apply'
-      }
     },
     documents: {
       tag: 'Openness & Transparency',
