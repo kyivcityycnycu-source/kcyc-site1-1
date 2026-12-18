@@ -3513,11 +3513,11 @@ export const AdminDashboard: React.FC = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-800 p-4 rounded-xl">
 
-                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Заголовок посади ({oppLang})</label>
+                       <div className="space-y-2"><label className="text-sm font-bold text-gray-700 dark:text-gray-300">Заголовок ({oppLang})</label>
 
-                          {oppLang === 'uk' ? <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.title || ''} onChange={e => setNewOpp({...newOpp, title: e.target.value})} required placeholder="Напр. Координатор інституційних партнерств" /> 
+                          {oppLang === 'uk' ? <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.title || ''} onChange={e => setNewOpp({...newOpp, title: e.target.value})} required placeholder="Назва можливості" /> 
 
-                                             : <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.titleEn || ''} onChange={e => setNewOpp({...newOpp, titleEn: e.target.value})} placeholder="e.g. Institutional Partnerships Coordinator" />}
+                                             : <input className="w-full border dark:border-gray-700 p-2 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100" value={newOpp.titleEn || ''} onChange={e => setNewOpp({...newOpp, titleEn: e.target.value})} placeholder="Opportunity title" />}
 
                        </div>
 
